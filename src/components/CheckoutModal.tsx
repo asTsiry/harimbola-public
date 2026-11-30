@@ -109,14 +109,14 @@ export default function CheckoutModal() {
                     onAddressChange={setSearchAddr}
                     onDistanceChange={setDistance}
                   />
-                  {hasDelivery && distance != null && (
+                  {hasDelivery && (
                     <div className="bg-[#f0e0d4] dark:bg-[#050302] rounded-2xl px-4 py-3 flex items-center justify-between">
                       <div>
                         <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
                           Frais de livraison estimés
                         </div>
                         <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
-                          Distance depuis notre boutique: ~{distance.toFixed(2)} km
+                          Distance depuis notre boutique: ~{distance?.toFixed(2) ?? "0"} km
                         </div>
                       </div>
                       <div className="font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
@@ -143,7 +143,7 @@ export default function CheckoutModal() {
               )}
 
               {(step === 2 || !hasDelivery) && (
-                <div className="mt-5 space-y-4">
+                <div className="mt-5">
                   {paying ? (
                     <div className="flex flex-col items-center justify-center py-10 text-center">
                       <Loader2 className="w-12 h-12 animate-spin text-[#c97b7b] dark:text-[#e8a0a0]" />
@@ -163,127 +163,145 @@ export default function CheckoutModal() {
                     </div>
                   ) : (
                     <>
-                      <p className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
-                        Payez par mobile money (Airtel Money, MVola, Orange Money) ou carte bancaire. Vous serez redirigé vers Papi pour finaliser le paiement.
-                      </p>
-
-                  <div>
-                    <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
-                      Nom complet <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      placeholder="Jean Dupont"
-                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
-                      Email
-                    </label>
-                    <input
-                      type="email"
-                      placeholder="john@example.com"
-                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
-                      Téléphone <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      placeholder="+261 ..."
-                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
-                    />
-                  </div>
-                  <table className="w-full text-sm">
-                    <tbody>
-                      <tr>
-                        <td className="py-1 text-[#6b5a4a] dark:text-[#a89880]">
-                          Commande
-                        </td>
-                        <td className="py-1 text-right font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                          {formatAriary(total)}
-                        </td>
-                      </tr>
-                      {hasDelivery && distance != null && (
-                        <tr>
-                          <td className="py-1 text-[#6b5a4a] dark:text-[#a89880]">
-                            Livraison
-                          </td>
-                          <td className="py-1 text-right font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                            {formatAriary(deliveryFee)}
-                          </td>
-                        </tr>
-                      )}
-                      <tr className="border-t border-[#e8a0a0]/20">
-                        <td className="py-2 font-bold text-[#2a1d13] dark:text-[#f5e9d3]">
-                          Total à payer
-                        </td>
-                        <td className="py-2 text-right font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
-                          {formatAriary(total + (hasDelivery ? deliveryFee : 0))}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                  {hasDelivery && distance != null && (
-                    <div className="bg-[#f0e0d4] dark:bg-[#050302] rounded-2xl px-4 py-3 flex items-center justify-between">
-                      <div>
-                        <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
-                          Frais de livraison
-                        </div>
-                        <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
-                          Distance depuis notre boutique: ~{distance.toFixed(2)} km
+                      <div className="space-y-4">
+                        <div className="space-y-3">
+                          <p className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
+                            Payez par mobile money (Airtel Money, MVola, Orange Money) ou carte bancaire. Vous serez redirigé vers Papi pour finaliser le paiement.
+                          </p>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
+                                Prénom <span className="text-red-500">*</span>
+                              </label>
+                              <input
+                                placeholder="Jean"
+                                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
+                                Nom <span className="text-red-500">*</span>
+                              </label>
+                              <input
+                                placeholder="Dupont"
+                                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                              />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
+                                Email
+                              </label>
+                              <input
+                                type="email"
+                                placeholder="john@example.com"
+                                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
+                                Téléphone <span className="text-red-500">*</span>
+                              </label>
+                              <input
+                                placeholder="+261 ..."
+                                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                              />
+                            </div>
+                          </div>
+                          <div className="border-t border-[#e8a0a0]/20" />
+                          <table className="w-full text-sm">
+                            <tbody>
+                              <tr>
+                                <td className="py-1 text-[#6b5a4a] dark:text-[#a89880]">
+                                  Commande
+                                </td>
+                                <td className="py-1 text-right font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {formatAriary(total)}
+                                </td>
+                              </tr>
+                              {hasDelivery && (
+                                <tr>
+                                  <td className="py-1 text-[#6b5a4a] dark:text-[#a89880]">
+                                    Livraison
+                                  </td>
+                                  <td className="py-1 text-right font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                    {distance != null ? formatAriary(deliveryFee) : "Calcul..."}
+                                  </td>
+                                </tr>
+                              )}
+                              <tr className="border-t border-[#e8a0a0]/20">
+                                <td className="py-2 font-bold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  Total à payer
+                                </td>
+                                <td className="py-2 text-right font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
+                                  {formatAriary(total + (hasDelivery ? deliveryFee : 0))}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                          {hasDelivery && (
+                            <div className="bg-[#f0e0d4] dark:bg-[#050302] rounded-2xl px-4 py-3 flex items-center justify-between">
+                              <div>
+                                <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
+                                  Frais de livraison
+                                </div>
+                                <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
+                                  Distance depuis notre boutique: ~{distance?.toFixed(2) ?? "0"} km
+                                </div>
+                              </div>
+                              <div className="font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
+                                {formatAriary(deliveryFee)}
+                              </div>
+                            </div>
+                          )}
+                          <div className="flex items-center justify-center gap-2 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
+                            Powered by
+                            <Image
+                              src="https://dashboard.papi.mg/images/logos/logo-dark.svg"
+                              alt="Papi"
+                              width={60}
+                              height={16}
+                              unoptimized
+                              className="h-4 w-auto"
+                            />
+                          </div>
                         </div>
                       </div>
-                      <div className="font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
-                        {formatAriary(deliveryFee)}
+                      <div className="flex justify-center mt-4">
+                        <button
+                          onClick={() => {
+                            const PAPI_ORIGIN = "https://payment-form.papi.mg";
+                            const paymentLink = "https://payment-form.papi.mg/demo/payments/mock";
+                            const paymentWindow = window.open(paymentLink, "payment-form-window", "width=500,height=700");
+                            if (!paymentWindow) return;
+                            setPaying(true);
+                            let paymentSuccess = false;
+                            const handler = (event: MessageEvent) => {
+                              if (event.origin !== PAPI_ORIGIN) return;
+                              if (event.source !== paymentWindow) return;
+                              if (!event.data || event.data.type !== "PAYMENT_STATUS") return;
+                              if (paymentSuccess) return;
+                              paymentSuccess = true;
+                              window.removeEventListener("message", handler);
+                              clearInterval(checkClosed);
+                              setPaying(false);
+                              setDone(true);
+                            };
+                            window.addEventListener("message", handler);
+                            const checkClosed = setInterval(() => {
+                              if (paymentWindow.closed) {
+                                clearInterval(checkClosed);
+                                window.removeEventListener("message", handler);
+                                setPaying(false);
+                              }
+                            }, 1000);
+                          }}
+                          className="px-10 py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm hover:shadow transition"
+                        >
+                          Payez maintenant
+                        </button>
                       </div>
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-center gap-2 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
-                    Powered by
-                    <Image
-                      src="https://dashboard.papi.mg/images/logos/logo-dark.svg"
-                      alt="Papi"
-                      width={60}
-                      height={16}
-                      unoptimized
-                      className="h-4 w-auto"
-                    />
-                  </div>
-                  <button
-                    onClick={() => {
-                      const PAPI_ORIGIN = "https://payment-form.papi.mg";
-                      const paymentLink = "https://payment-form.papi.mg/demo/payments/mock";
-                      const paymentWindow = window.open(paymentLink, "payment-form-window", "width=500,height=700");
-                      if (!paymentWindow) return;
-                      setPaying(true);
-                      let paymentSuccess = false;
-                      const handler = (event: MessageEvent) => {
-                        if (event.origin !== PAPI_ORIGIN) return;
-                        if (event.source !== paymentWindow) return;
-                        if (!event.data || event.data.type !== "PAYMENT_STATUS") return;
-                        if (paymentSuccess) return;
-                        paymentSuccess = true;
-                        window.removeEventListener("message", handler);
-                        clearInterval(checkClosed);
-                        setPaying(false);
-                        setDone(true);
-                      };
-                      window.addEventListener("message", handler);
-                      const checkClosed = setInterval(() => {
-                        if (paymentWindow.closed) {
-                          clearInterval(checkClosed);
-                          window.removeEventListener("message", handler);
-                          setPaying(false);
-                        }
-                      }, 1000);
-                    }}
-                    className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm hover:shadow transition"
-                  >
-                    Payez maintenant
-                  </button>
                     </>
                   )}
                 </div>
