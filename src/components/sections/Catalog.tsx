@@ -1,9 +1,11 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useMemo, useEffect } from "react";
-import { cakes, categories, formatAriary, imgFor, portions as allPortions } from "@/lib/mockData";
+import { cakes as mockCakes, categories as mockCategories, formatAriary, imgFor, portions as allPortions } from "@/lib/mockData";
 import { useCart, CartItem } from "@/components/CartProvider";
+import { fetchCatalogues, fetchCategories } from "@/lib/api";
 import dynamic from "next/dynamic";
 const Dropdown = dynamic(() => import("@/components/Dropdown"), { ssr: false });
 
@@ -24,6 +26,42 @@ import Image from "next/image";
 export default function Catalog() {
   const { addItem, updateItem, removeItem } = useCart();
   const [filter, setFilter] = useState<number | "all">("all");
+  const [cakes, setCakes] = useState(mockCakes);
+  const [categories, setCategories] = useState(mockCategories);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [cats, catas] = await Promise.all([fetchCategories(), fetchCatalogues()]);
+        if (cancelled) return;
+        if (cats?.length) {
+          setCategories(cats.map((c: any) => ({ id: c.id, nom: c.categorie })));
+        }
+        if (catas?.length) {
+          setCakes(
+            catas.map((c: any) => ({
+              id: c.id,
+              titre: c.titre,
+              description: c.description,
+              prixPortion: c.prix_portion,
+              photo: `/media/upload/products_pic/${c.photo}`,
+              photos: [`/media/upload/products_pic/${c.photo}`],
+              categorieId: c.categorie_id,
+              portions: (c.portions || []).map((p: any) => Number(p.nb_portion)),
+              likes: 0,
+              dislikes: 0,
+            }))
+          );
+        }
+      } catch {
+        // keep mock
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [imgIdx, setImgIdx] = useState(0);
   const [orderCake, setOrderCake] = useState<number | null>(null);
@@ -60,12 +98,12 @@ export default function Catalog() {
 
   const filtered = useMemo(
     () => (filter === "all" ? cakes : cakes.filter((c) => c.categorieId === filter)),
-    [filter]
+    [filter, cakes]
   );
 
   const selected = useMemo(
     () => (selectedId == null ? null : cakes.find((c) => c.id === selectedId) ?? null),
-    [selectedId]
+    [selectedId, cakes]
   );
 
   const selectedIdx = useMemo(

@@ -1,7 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { motion } from "framer-motion";
-import { categories, cakes } from "@/lib/mockData";
+import { categories as mockCategories, cakes as mockCakes } from "@/lib/mockData";
+import { fetchCategories, fetchCatalogues } from "@/lib/api";
+import { useEffect, useState } from "react";
 import { Cake, Heart, Baby, Snowflake, Sparkles, Cookie, GlassWater } from "lucide-react";
 import Image from "next/image";
 
@@ -36,6 +39,41 @@ const cardImages = [
 ];
 
 export default function Categories() {
+  const [categories, setCategories] = useState(mockCategories);
+  const [cakes, setCakes] = useState(mockCakes);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [cats, catas] = await Promise.all([fetchCategories(), fetchCatalogues()]);
+        if (cancelled) return;
+        if (cats?.length) setCategories(cats.map((c: any) => ({ id: c.id, nom: c.categorie })));
+        if (catas?.length) {
+          setCakes(
+            catas.map((c: any) => ({
+              id: c.id,
+              titre: c.titre,
+              description: c.description,
+              prixPortion: c.prix_portion,
+              photo: `/media/upload/products_pic/${c.photo}`,
+              photos: [`/media/upload/products_pic/${c.photo}`],
+              categorieId: c.categorie_id,
+              portions: (c.portions || []).map((p: any) => Number(p.nb_portion)),
+              likes: 0,
+              dislikes: 0,
+            }))
+          );
+        }
+      } catch {
+        // keep mock
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <section className="relative py-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
       <div className="absolute inset-0 -z-10">

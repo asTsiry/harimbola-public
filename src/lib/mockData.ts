@@ -94,6 +94,8 @@ export const formatAriary = (n: number) =>
 export const imgFor = (photo?: string) =>
   !photo
     ? "/media/gen/hero.jpg"
+    : photo.includes("/")
+    ? photo
     : photo.startsWith("bg")
     ? `/media/bg/${photo}`
     : `/media/gen/${photo}`;
