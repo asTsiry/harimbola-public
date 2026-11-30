@@ -776,7 +776,7 @@ export default function Catalog() {
                         </span>
                       </div>
                       <button
-                        disabled={!orderPortion || !orderQty || !orderDate || !orderTime || !orderContact}
+                        disabled={!orderPortion || !orderQty}
                         onClick={() => {
                           const item: CartItem = {
                             id: Date.now(),

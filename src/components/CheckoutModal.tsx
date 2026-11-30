@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Info } from "lucide-react";
+import { X, Info, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { useCart } from "@/components/CartProvider";
 import { formatAriary } from "@/lib/mockData";
@@ -17,6 +17,7 @@ export default function CheckoutModal() {
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [done, setDone] = useState(false);
   const [orderType, setOrderType] = useState<"recup" | "livraison">("recup");
+  const [paying, setPaying] = useState(false);
   const [searchAddr, setSearchAddr] = useState("");
   const [distance, setDistance] = useState<number | null>(null);
 
@@ -143,9 +144,28 @@ export default function CheckoutModal() {
 
               {(step === 2 || !hasDelivery) && (
                 <div className="mt-5 space-y-4">
-                  <p className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
-                    Payez par mobile money (Airtel Money, MVola, Orange Money) ou carte bancaire. Vous serez redirigé vers Papi pour finaliser le paiement.
-                  </p>
+                  {paying ? (
+                    <div className="flex flex-col items-center justify-center py-10 text-center">
+                      <Loader2 className="w-12 h-12 animate-spin text-[#c97b7b] dark:text-[#e8a0a0]" />
+                      <h4 className="mt-4 font-display text-lg font-bold text-[#2a1d13] dark:text-[#f5e9d3]">
+                        Paiement en cours
+                      </h4>
+                      <p className="mt-2 text-sm text-[#6b5a4a] dark:text-[#a89880] max-w-xs">
+                        Une fenêtre de paiement a été ouverte. Complétez le
+                        paiement dans cette fenêtre pour continuer.
+                      </p>
+                      <button
+                        onClick={() => setPaying(false)}
+                        className="mt-6 px-6 py-2.5 rounded-full glass text-[#6b5a4a] dark:text-[#a89880] font-semibold text-sm"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
+                        Payez par mobile money (Airtel Money, MVola, Orange Money) ou carte bancaire. Vous serez redirigé vers Papi pour finaliser le paiement.
+                      </p>
 
                   <div>
                     <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
@@ -175,17 +195,36 @@ export default function CheckoutModal() {
                       className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    {["Airtel Money", "MVola", "Orange Money", "Visa"].map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        className="px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:border-[#c97b7b] transition"
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
+                  <table className="w-full text-sm">
+                    <tbody>
+                      <tr>
+                        <td className="py-1 text-[#6b5a4a] dark:text-[#a89880]">
+                          Commande
+                        </td>
+                        <td className="py-1 text-right font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                          {formatAriary(total)}
+                        </td>
+                      </tr>
+                      {hasDelivery && distance != null && (
+                        <tr>
+                          <td className="py-1 text-[#6b5a4a] dark:text-[#a89880]">
+                            Livraison
+                          </td>
+                          <td className="py-1 text-right font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                            {formatAriary(deliveryFee)}
+                          </td>
+                        </tr>
+                      )}
+                      <tr className="border-t border-[#e8a0a0]/20">
+                        <td className="py-2 font-bold text-[#2a1d13] dark:text-[#f5e9d3]">
+                          Total à payer
+                        </td>
+                        <td className="py-2 text-right font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
+                          {formatAriary(total + (hasDelivery ? deliveryFee : 0))}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                   {hasDelivery && distance != null && (
                     <div className="bg-[#f0e0d4] dark:bg-[#050302] rounded-2xl px-4 py-3 flex items-center justify-between">
                       <div>
@@ -201,12 +240,7 @@ export default function CheckoutModal() {
                       </div>
                     </div>
                   )}
-                  <div className="text-sm text-[#2a1d13] dark:text-[#f5e9d3] pt-2 border-t border-[#e8a0a0]/20 flex justify-between">
-                    <span>Total à payer</span>
-                    <span className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">
-                      {formatAriary(total + (hasDelivery ? deliveryFee : 0))}
-                    </span>
-                  </div>
+
                   <div className="flex items-center justify-center gap-2 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
                     Powered by
                     <Image
@@ -219,11 +253,39 @@ export default function CheckoutModal() {
                     />
                   </div>
                   <button
-                    onClick={() => setDone(true)}
+                    onClick={() => {
+                      const PAPI_ORIGIN = "https://payment-form.papi.mg";
+                      const paymentLink = "https://payment-form.papi.mg/demo/payments/mock";
+                      const paymentWindow = window.open(paymentLink, "payment-form-window", "width=500,height=700");
+                      if (!paymentWindow) return;
+                      setPaying(true);
+                      let paymentSuccess = false;
+                      const handler = (event: MessageEvent) => {
+                        if (event.origin !== PAPI_ORIGIN) return;
+                        if (event.source !== paymentWindow) return;
+                        if (!event.data || event.data.type !== "PAYMENT_STATUS") return;
+                        if (paymentSuccess) return;
+                        paymentSuccess = true;
+                        window.removeEventListener("message", handler);
+                        clearInterval(checkClosed);
+                        setPaying(false);
+                        setDone(true);
+                      };
+                      window.addEventListener("message", handler);
+                      const checkClosed = setInterval(() => {
+                        if (paymentWindow.closed) {
+                          clearInterval(checkClosed);
+                          window.removeEventListener("message", handler);
+                          setPaying(false);
+                        }
+                      }, 1000);
+                    }}
                     className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm hover:shadow transition"
                   >
                     Payez maintenant
                   </button>
+                    </>
+                  )}
                 </div>
               )}
             </>
