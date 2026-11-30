@@ -1,0 +1,50 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: harimbola
+      POSTGRES_USER: harimbola
+      POSTGRES_PASSWORD: harimbola
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U harimbola"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: ../harimbola-api
+    environment:
+      DATABASE_URL: postgresql://harimbola:harimbola@db:5432/harimbola
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../harimbola-api:/app
+      - /app/venv
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "pip install -r requirements.txt -q && python seed.py && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  public:
+    build: .
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NODE_ENV: development
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - api
+    command: sh -c "npm install && npm run dev"
+
+volumes:
+  pgdata:
