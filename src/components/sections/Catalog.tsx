@@ -6,6 +6,8 @@ import { useState, useMemo, useEffect } from "react";
 import { formatAriary, imgFor, portions as allPortions } from "@/lib/mockData";
 import { useCart, CartItem } from "@/components/CartProvider";
 import { fetchCatalogues, fetchCategories } from "@/lib/api";
+import { getOrCreateAnonUser, type AnonUser } from "@/lib/identity";
+import { API_URL } from "@/lib/api";
 import { mediaUrl } from "@/lib/mockData";
 import dynamic from "next/dynamic";
 const Dropdown = dynamic(() => import("@/components/Dropdown"), { ssr: false });
@@ -29,6 +31,8 @@ export default function Catalog() {
   const [filter, setFilter] = useState<number | "all">("all");
   const [cakes, setCakes] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  const [reactionCounts, setReactionCounts] = useState<Record<number, { likes: number; dislikes: number }>>({});
+  const [commentCounts, setCommentCounts] = useState<Record<number, number>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -37,20 +41,41 @@ export default function Catalog() {
         const [cats, catas] = await Promise.all([fetchCategories(), fetchCatalogues()]);
         if (cancelled) return;
         setCategories((cats || []).map((c: any) => ({ id: c.id, nom: c.categorie })));
-        setCakes(
-          (catas || []).map((c: any) => ({
-            id: c.id,
-            titre: c.titre,
-            description: c.description,
-            prixPortion: c.prix_portion,
-            photo: `/media/upload/products_pic/${c.photo}`,
-            photos: [`/media/upload/products_pic/${c.photo}`],
-            categorieId: c.categorie_id,
-            portions: (c.portions || []).map((p: any) => Number(p.nb_portion)),
-            likes: 0,
-            dislikes: 0,
-          }))
-        );
+        const mapped = (catas || []).map((c: any) => ({
+          id: c.id,
+          titre: c.titre,
+          description: c.description,
+          prixPortion: c.prix_portion,
+          photo: (c.photos && c.photos[0]) ? `/media/upload/products_pic/${c.photos[0]}` : `/media/upload/products_pic/${c.photo}`,
+          photos: (c.photos && c.photos.length ? c.photos : [c.photo]).map((p: string) => `/media/upload/products_pic/${p}`),
+          categorieId: c.categorie_id,
+          portions: (c.portions || []).map((p: any) => Number(p.nb_portion)),
+          likes: 0,
+          dislikes: 0,
+        }));
+        setCakes(mapped);
+        // fetch reaction/comment counts
+        try {
+          const [rs, cs] = await Promise.all([
+            fetch(`${API_URL}/reactions/`).then((r) => r.json()),
+            fetch(`${API_URL}/commentaires/`).then((r) => r.json()),
+          ]);
+          if (cancelled) return;
+          const rc: Record<number, { likes: number; dislikes: number }> = {};
+          (rs || []).forEach((r: any) => {
+            if (!rc[r.catalogue_id]) rc[r.catalogue_id] = { likes: 0, dislikes: 0 };
+            if (r.type === "like") rc[r.catalogue_id].likes++;
+            else if (r.type === "dislike") rc[r.catalogue_id].dislikes++;
+          });
+          setReactionCounts(rc);
+          const cc: Record<number, number> = {};
+          (cs || []).forEach((c: any) => {
+            cc[c.catalogue_id] = (cc[c.catalogue_id] || 0) + 1;
+          });
+          setCommentCounts(cc);
+        } catch {
+          // ignore
+        }
       } catch {
         // no mock fallback
         setCakes([]);
@@ -65,6 +90,12 @@ export default function Catalog() {
   }, []);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [imgIdx, setImgIdx] = useState(0);
+  const [anonUser, setAnonUser] = useState<AnonUser | null>(null);
+  const [apiComments, setApiComments] = useState<any[]>([]);
+  const [replyTo, setReplyTo] = useState<number | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [likedComments, setLikedComments] = useState<Set<number>>(new Set());
+  const [apiReactions, setApiReactions] = useState<{ likes: number; dislikes: number; mine: string | null }>({ likes: 0, dislikes: 0, mine: null });
   const [orderCake, setOrderCake] = useState<number | null>(null);
   const [orderOpen, setOrderOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -86,16 +117,6 @@ export default function Catalog() {
   const [orderDone, setOrderDone] = useState(false);
   const [comment, setComment] = useState("");
   const [descExpanded, setDescExpanded] = useState(false);
-  type Cmt = { name: string; avatar: string; time: string; text: string };
-  const [comments, setComments] = useState<Record<number, Cmt[]>>({
-    1: [
-      { name: "Nirina R.", avatar: "N", time: "il y a 2 h", text: "Délicieux ! Le chocolat est incroyable." },
-      { name: "Hanta M.", avatar: "H", time: "il y a 5 h", text: "Très beau gâteau, bravo !" },
-    ],
-    2: [{ name: "Tojo A.", avatar: "T", time: "hier", text: "Parfait pour notre mariage." }],
-    3: [{ name: "Rado K.", avatar: "R", time: "il y a 1 j", text: "Mon fils a adoré !" }],
-    4: [{ name: "Lova S.", avatar: "L", time: "il y a 3 j", text: "Romantique à souhait." }],
-  });
 
   const filtered = useMemo(
     () => (filter === "all" ? cakes : cakes.filter((c) => c.categorieId === filter)),
@@ -119,6 +140,36 @@ export default function Catalog() {
     }, 4000);
     return () => clearInterval(id);
   }, [selected]);
+
+  // anonymous identity
+  useEffect(() => {
+    getOrCreateAnonUser(API_URL).then(setAnonUser);
+  }, []);
+
+  // fetch comments & reactions when a cake is selected
+  useEffect(() => {
+    if (!selectedId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [cs, rs] = await Promise.all([
+          fetch(`${API_URL}/commentaires/?catalogue_id=${selectedId}`).then((r) => r.json()),
+          fetch(`${API_URL}/reactions/?catalogue_id=${selectedId}`).then((r) => r.json()),
+        ]);
+        if (cancelled) return;
+        setApiComments(cs || []);
+        const likes = (rs || []).filter((r: any) => r.type === "like" || r.type === "delicieux").length;
+        const dislikes = (rs || []).filter((r: any) => r.type === "dislike" || r.type === "pas_trop").length;
+        const mine = (rs || []).find((r: any) => anonUser && r.user_id === anonUser.id)?.type ?? null;
+        setApiReactions({ likes, dislikes, mine });
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, anonUser]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -282,14 +333,14 @@ export default function Catalog() {
                 <div className="mt-2 flex items-center gap-3 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
                   <span className="flex items-center gap-1">
                     <Heart className="w-3 h-3 text-[#e07a7a]" />
-                    {cake.likes}
+                    {reactionCounts[cake.id]?.likes ?? 0}
                   </span>
                   <span className="flex items-center gap-1">
                     <Frown className="w-3 h-3 text-[#7aa7e0]" />
-                    {cake.dislikes}
+                    {reactionCounts[cake.id]?.dislikes ?? 0}
                   </span>
                   <span className="flex items-center gap-1">
-                    <MessageCircle className="w-3 h-3" /> 12
+                    <MessageCircle className="w-3 h-3" /> {commentCounts[cake.id] ?? 0}
                   </span>
                 </div>
 
@@ -449,13 +500,13 @@ export default function Catalog() {
                   </h3>
                   <div className="mt-2 flex items-center gap-3 text-xs text-[#6b5a4a] dark:text-[#a89880]">
                     <span className="flex items-center gap-1">
-                      <Heart className="w-3.5 h-3.5 text-[#e07a7a]" /> {selected.likes}
+                      <Heart className="w-3.5 h-3.5 text-[#e07a7a]" /> {apiReactions.likes}
                     </span>
                     <span className="flex items-center gap-1">
-                      <Frown className="w-3.5 h-3.5 text-[#7aa7e0]" /> {selected.dislikes}
+                      <Frown className="w-3.5 h-3.5 text-[#7aa7e0]" /> {apiReactions.dislikes}
                     </span>
                     <span className="flex items-center gap-1">
-                      <MessageCircle className="w-3.5 h-3.5" /> 12
+                      <MessageCircle className="w-3.5 h-3.5" /> {apiComments.length}
                     </span>
                     <span className="flex items-center gap-1">
                       <Star className="w-3.5 h-3.5 fill-[#d4a373] text-[#d4a373]" /> 4.9
@@ -510,11 +561,57 @@ export default function Catalog() {
                   </div>
 
                   <div className="mt-4 flex items-center gap-3">
-                    <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs text-[#c97b7b] dark:text-[#e8a0a0] hover:scale-105 transition">
-                      <Heart className="w-3.5 h-3.5" /> Délicieux ({selected.likes})
+                    <button
+                      onClick={async () => {
+                        if (!anonUser || !selected) return;
+                        const rs = await fetch(`${API_URL}/reactions/?catalogue_id=${selected.id}`).then((r) => r.json());
+                        const mine = (rs || []).find((r: any) => r.user_id === anonUser.id);
+                        if (mine?.type === "like") {
+                          await fetch(`${API_URL}/reactions/${mine.id}`, { method: "DELETE" });
+                        } else {
+                          if (mine) await fetch(`${API_URL}/reactions/${mine.id}`, { method: "DELETE" });
+                          await fetch(`${API_URL}/reactions/`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ type: "like", catalogue_id: selected.id, user_id: anonUser?.id ? anonUser.id : null }),
+                          });
+                        }
+                        const rs2 = await fetch(`${API_URL}/reactions/?catalogue_id=${selected.id}`).then((r) => r.json());
+                        const likes = (rs2 || []).filter((r: any) => r.type === "like").length;
+                        const dislikes = (rs2 || []).filter((r: any) => r.type === "dislike").length;
+                        const mine2 = (rs2 || []).find((r: any) => r.user_id === anonUser.id)?.type ?? null;
+                        setApiReactions({ likes, dislikes, mine: mine2 });
+                        setReactionCounts((prev) => ({ ...prev, [selected!.id]: { likes, dislikes } }));
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs hover:scale-105 transition ${apiReactions.mine === "like" ? "text-[#c97b7b] dark:text-[#e8a0a0]" : "text-[#6b5a4a] dark:text-[#a89880]"}`}
+                    >
+                      <Heart className="w-3.5 h-3.5" /> Délicieux ({apiReactions.likes})
                     </button>
-                    <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs text-[#7aa7e0] dark:text-[#a8c5e8] hover:scale-105 transition">
-                      <Frown className="w-3.5 h-3.5" /> Pas trop ({selected.dislikes})
+                    <button
+                      onClick={async () => {
+                        if (!anonUser || !selected) return;
+                        const rs = await fetch(`${API_URL}/reactions/?catalogue_id=${selected.id}`).then((r) => r.json());
+                        const mine = (rs || []).find((r: any) => r.user_id === anonUser.id);
+                        if (mine?.type === "dislike") {
+                          await fetch(`${API_URL}/reactions/${mine.id}`, { method: "DELETE" });
+                        } else {
+                          if (mine) await fetch(`${API_URL}/reactions/${mine.id}`, { method: "DELETE" });
+                          await fetch(`${API_URL}/reactions/`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ type: "dislike", catalogue_id: selected.id, user_id: anonUser?.id ? anonUser.id : null }),
+                          });
+                        }
+                        const rs2 = await fetch(`${API_URL}/reactions/?catalogue_id=${selected.id}`).then((r) => r.json());
+                        const likes = (rs2 || []).filter((r: any) => r.type === "like").length;
+                        const dislikes = (rs2 || []).filter((r: any) => r.type === "dislike").length;
+                        const mine2 = (rs2 || []).find((r: any) => r.user_id === anonUser.id)?.type ?? null;
+                        setApiReactions({ likes, dislikes, mine: mine2 });
+                        setReactionCounts((prev) => ({ ...prev, [selected!.id]: { likes, dislikes } }));
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full glass text-xs hover:scale-105 transition ${apiReactions.mine === "dislike" ? "text-[#7aa7e0] dark:text-[#a8c5e8]" : "text-[#6b5a4a] dark:text-[#a89880]"}`}
+                    >
+                      <Frown className="w-3.5 h-3.5" /> Pas trop ({apiReactions.dislikes})
                     </button>
                   </div>
 
@@ -523,42 +620,116 @@ export default function Catalog() {
                       Commentaires
                     </div>
                     <div className="space-y-3 max-h-44 overflow-y-auto pr-1">
-                      {(comments[selected.id] ?? []).map((cm, idx) => (
-                        <div key={idx} className="flex gap-2">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#e8a0a0] to-[#c97b7b] flex items-center justify-center text-white text-xs font-bold shrink-0">
-                            {cm.avatar}
-                          </div>
-                          <div className="flex-1">
-                            <div className="bg-[#f0e0d4] dark:bg-[#050302] rounded-2xl px-3 py-2">
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                                  {cm.name}
-                                </span>
-                                <span className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
-                                  {cm.time}
-                                </span>
+                      {apiComments
+                        .filter((cm: any) => !cm.parent_id)
+                        .map((cm: any, idx: number) => (
+                          <div key={idx}>
+                            <div className="flex gap-2">
+                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#e8a0a0] to-[#c97b7b] flex items-center justify-center text-white text-xs font-bold shrink-0">
+                                {(cm.user_name || "V")[0].toUpperCase()}
                               </div>
-                              <p className="text-xs text-[#2a1d13] dark:text-[#f5e9d3] mt-0.5">
-                                {cm.text}
-                              </p>
-                            </div>
-                            <div className="flex gap-3 mt-1 ml-2 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
-                              <button className="hover:text-[#c97b7b] dark:hover:text-[#e8a0a0]">
-                                J&apos;aime
-                              </button>
-                              <button className="hover:text-[#c97b7b] dark:hover:text-[#e8a0a0]">
-                                Répondre
-                              </button>
+                              <div className="flex-1">
+                                <div className="bg-[#f0e0d4] dark:bg-[#050302] rounded-2xl px-3 py-2">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                      {cm.user_name || "Visiteur"}
+                                    </span>
+                                    <span className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
+                                      {cm.created_at ? new Date(cm.created_at).toLocaleString() : ""}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-[#2a1d13] dark:text-[#f5e9d3] mt-0.5">
+                                    {cm.commentaire}
+                                  </p>
+                                </div>
+                                <div className="flex gap-3 mt-1 ml-2 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
+                                  <button
+                                    onClick={() => {
+                                      setLikedComments((prev) => {
+                                        const next = new Set(prev);
+                                        if (next.has(cm.id)) next.delete(cm.id);
+                                        else next.add(cm.id);
+                                        return next;
+                                      });
+                                    }}
+                                    className={`hover:text-[#c97b7b] dark:hover:text-[#e8a0a0] ${likedComments.has(cm.id) ? "text-[#c97b7b] dark:text-[#e8a0a0] font-semibold" : ""}`}
+                                  >
+                                    {likedComments.has(cm.id) ? "Aimé" : "J'aime"}
+                                  </button>
+                                  <button
+                                    onClick={() => setReplyTo(replyTo === cm.id ? null : cm.id)}
+                                    className="hover:text-[#c97b7b] dark:hover:text-[#e8a0a0]"
+                                  >
+                                    Répondre
+                                  </button>
+                                </div>
+                                {replyTo === cm.id && (
+                                  <div className="mt-2 ml-2 flex gap-2">
+                                    <input
+                                      value={replyText}
+                                      onChange={(e) => setReplyText(e.target.value)}
+                                      placeholder="Votre réponse..."
+                                      className="flex-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-xs text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                                    />
+                                    <button
+                                      onClick={async () => {
+                                        if (!replyText.trim() || !selected) return;
+                                        await fetch(`${API_URL}/commentaires/`, {
+                                          method: "POST",
+                                          headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({
+                                            commentaire: replyText.trim(),
+                                            catalogue_id: selected.id,
+                                            user_id: anonUser?.id ? anonUser.id : null,
+                                            parent_id: cm.id,
+                                          }),
+                                        });
+                                        const cs = await fetch(`${API_URL}/commentaires/?catalogue_id=${selected.id}`).then((r) => r.json());
+                                        setApiComments(cs || []);
+                                        setCommentCounts((prev) => ({ ...prev, [selected.id]: (cs || []).length }));
+                                        setReplyText("");
+                                        setReplyTo(null);
+                                      }}
+                                      className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white text-xs font-semibold"
+                                    >
+                                      Envoyer
+                                    </button>
+                                  </div>
+                                )}
+                                {/* replies */}
+                                {apiComments
+                                  .filter((r: any) => r.parent_id === cm.id)
+                                  .map((r: any, ridx: number) => (
+                                    <div key={ridx} className="flex gap-2 mt-2 ml-6">
+                                      <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#d4a373] to-[#8b5a2b] flex items-center justify-center text-white text-[10px] font-bold shrink-0">
+                                        {(cm.user_name || "V")[0].toUpperCase()}
+                                      </div>
+                                      <div className="flex-1">
+                                        <div className="bg-[#f0e0d4] dark:bg-[#050302] rounded-2xl px-3 py-2">
+                                          <div className="flex items-center gap-2">
+                                            <span className="text-xs font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                              {cm.user_name || "Visiteur"}
+                                            </span>
+                                            <span className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
+                                              {r.created_at ? new Date(r.created_at).toLocaleString() : ""}
+                                            </span>
+                                          </div>
+                                          <p className="text-xs text-[#2a1d13] dark:text-[#f5e9d3] mt-0.5">
+                                            {r.commentaire}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ))}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      ))}
-                      {(comments[selected.id] ?? []).length === 0 && (
+                        ))}
+                      {apiComments.filter((c: any) => !c.parent_id).length === 0 && (
                         <div className="text-xs text-[#6b5a4a] dark:text-[#a89880] italic">
                           Aucun commentaire.
                         </div>
                       )}
-                    </div>
                     <div className="mt-3 flex gap-2 items-center">
                       <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#d4a373] to-[#8b5a2b] flex items-center justify-center text-white text-xs font-bold shrink-0">
                         V
@@ -570,15 +741,20 @@ export default function Catalog() {
                         className="flex-1 px-3 py-2 rounded-full bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-xs text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
                       />
                       <button
-                        onClick={() => {
-                          if (!comment.trim()) return;
-                          setComments((prev) => ({
-                            ...prev,
-                            [selected.id]: [
-                              ...(prev[selected.id] ?? []),
-                              { name: "Vous", avatar: "V", time: "à l&apos;instant", text: comment.trim() },
-                            ],
-                          }));
+                        onClick={async () => {
+                          if (!comment.trim() || !selected) return;
+                          await fetch(`${API_URL}/commentaires/`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              commentaire: comment.trim(),
+                              catalogue_id: selected.id,
+                              user_id: anonUser?.id ? anonUser.id : null,
+                            }),
+                          });
+                          const cs = await fetch(`${API_URL}/commentaires/?catalogue_id=${selected.id}`).then((r) => r.json());
+                          setApiComments(cs || []);
+                          setCommentCounts((prev) => ({ ...prev, [selected.id]: (cs || []).length }));
                           setComment("");
                         }}
                         className="px-3 py-2 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white text-xs font-semibold"
@@ -605,6 +781,7 @@ export default function Catalog() {
                       Suivant <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
+                </div>
                 </div>
               </div>
             </motion.div>

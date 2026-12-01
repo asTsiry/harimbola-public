@@ -6,6 +6,7 @@ import { X, Info, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { useCart } from "@/components/CartProvider";
 import { formatAriary } from "@/lib/mockData";
+import { API_URL } from "@/lib/api";
 import dynamic from "next/dynamic";
 
 const LocationPicker = dynamic(() => import("@/components/LocationPicker"), { ssr: false });
@@ -20,12 +21,32 @@ export default function CheckoutModal() {
   const [paying, setPaying] = useState(false);
   const [searchAddr, setSearchAddr] = useState("");
   const [distance, setDistance] = useState<number | null>(null);
+  const [config, setConfig] = useState<{ minFee: number; surcharge: number; freeKm: number }>({ minFee: 10000, surcharge: 1000, freeKm: 10 });
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [minFee, surcharge, freeKm] = await Promise.all([
+          fetch(`${API_URL}/config/delivery_min_fee`).then((r) => r.json()),
+          fetch(`${API_URL}/config/delivery_surcharge_per_km`).then((r) => r.json()),
+          fetch(`${API_URL}/config/delivery_free_km`).then((r) => r.json()),
+        ]);
+        setConfig({
+          minFee: Number(minFee?.value ?? 10000),
+          surcharge: Number(surcharge?.value ?? 1000),
+          freeKm: Number(freeKm?.value ?? 10),
+        });
+      } catch {
+        // keep defaults
+      }
+    })();
+  }, []);
 
   const deliveryFee = distance == null
     ? 0
-    : distance <= 10
-    ? 10000
-    : 10000 + Math.ceil(distance - 10) * 1000;
+    : distance <= config.freeKm
+    ? config.minFee
+    : config.minFee + Math.ceil(distance - config.freeKm) * config.surcharge;
 
   const hasDelivery = orderType === "livraison";
 
