@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { ArrowRight, Sparkles, Star } from "lucide-react";
 import Image from "next/image";
+import { mediaUrl } from "@/lib/mockData";
 
 export default function Hero() {
   return (
@@ -12,7 +13,7 @@ export default function Hero() {
     >
       <div className="absolute inset-0">
         <Image
-          src="/media/gen/hero.jpg"
+          src={mediaUrl("/media/gen/hero.jpg")}
           alt="Gâteau signature Hari'mbola"
           fill
           sizes="100vw"
@@ -121,7 +122,7 @@ export default function Hero() {
           <div className="relative w-full aspect-[4/5] max-w-sm ml-auto">
             <div className="absolute inset-0 rounded-[2.5rem] bg-gradient-to-br from-[#e8a0a0]/40 to-[#d4a373]/40 blur-2xl" />
             <Image
-              src="/media/gen/hero.jpg"
+              src={mediaUrl("/media/gen/hero.jpg")}
               alt="Gâteau signature"
               fill
               sizes="(max-width: 1024px) 100vw, 40vw"

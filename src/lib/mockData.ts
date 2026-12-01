@@ -91,7 +91,8 @@ export const cakes: Cake[] = [
 export const formatAriary = (n: number) =>
   new Intl.NumberFormat("fr-MG").format(n) + " Ar";
 
-const CDN = process.env.NEXT_PUBLIC_CDN_URL || "";
+const CDN = process.env.NEXT_PUBLIC_CDN_URL || "http://localhost:8080";
+export const mediaUrl = (path: string) => `${CDN}${path.startsWith("/") ? path : "/" + path}`;
 export const imgFor = (photo?: string) => {
   if (!photo) return `${CDN}/media/gen/hero.jpg`;
   if (photo.includes("://")) return photo;

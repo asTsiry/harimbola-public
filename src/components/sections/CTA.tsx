@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { mediaUrl } from "@/lib/mockData";
 import { ArrowRight, Calendar } from "lucide-react";
 import Image from "next/image";
 
@@ -8,7 +9,7 @@ export default function CTA() {
   return (
     <section className="relative py-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
       <div className="absolute inset-0 -z-10">
-        <Image src="/media/bg/bg2.jpg" alt="" fill sizes="100vw" className="object-cover opacity-12 dark:opacity-6 blur-sm scale-110" />
+        <Image src={mediaUrl("/media/bg/bg2.jpg")} alt="" fill sizes="100vw" className="object-cover opacity-12 dark:opacity-6 blur-sm scale-110" />
         <div className="absolute inset-0 bg-[#f0e0d4]/70 dark:bg-[#0a0604]/70" />
       </div>
       <div className="max-w-7xl mx-auto">
