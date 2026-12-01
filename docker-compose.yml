@@ -20,7 +20,7 @@ services:
   api:
     build: ../harimbola-api
     environment:
-      DATABASE_URL: postgresql://harimbola:harimbola@db:5432/harimbola
+      DATABASE_URL: postgresql+psycopg://harimbola:harimbola@db:5432/harimbola
     ports:
       - "8000:8000"
     volumes:
@@ -29,12 +29,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: sh -c "pip install -r requirements.txt -q && python seed.py && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "pip install -r requirements.txt && python seed.py && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
   public:
     build: .
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_CDN_URL: http://localhost:8080
       NODE_ENV: development
     ports:
       - "3000:3000"
@@ -44,7 +45,25 @@ services:
       - /app/.next
     depends_on:
       - api
+      - cdn
     command: sh -c "npm install && npm run dev"
+
+  cdn:
+    build: ../harimbola-cdn
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@harimbola.mg
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5051:80"
+    depends_on:
+      - db
 
 volumes:
   pgdata:

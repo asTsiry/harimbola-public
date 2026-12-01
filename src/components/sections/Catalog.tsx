@@ -3,7 +3,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useMemo, useEffect } from "react";
-import { cakes as mockCakes, categories as mockCategories, formatAriary, imgFor, portions as allPortions } from "@/lib/mockData";
+import { formatAriary, imgFor, portions as allPortions } from "@/lib/mockData";
 import { useCart, CartItem } from "@/components/CartProvider";
 import { fetchCatalogues, fetchCategories } from "@/lib/api";
 import dynamic from "next/dynamic";
@@ -26,8 +26,8 @@ import Image from "next/image";
 export default function Catalog() {
   const { addItem, updateItem, removeItem } = useCart();
   const [filter, setFilter] = useState<number | "all">("all");
-  const [cakes, setCakes] = useState(mockCakes);
-  const [categories, setCategories] = useState(mockCategories);
+  const [cakes, setCakes] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,27 +35,27 @@ export default function Catalog() {
       try {
         const [cats, catas] = await Promise.all([fetchCategories(), fetchCatalogues()]);
         if (cancelled) return;
-        if (cats?.length) {
-          setCategories(cats.map((c: any) => ({ id: c.id, nom: c.categorie })));
-        }
-        if (catas?.length) {
-          setCakes(
-            catas.map((c: any) => ({
-              id: c.id,
-              titre: c.titre,
-              description: c.description,
-              prixPortion: c.prix_portion,
-              photo: `/media/upload/products_pic/${c.photo}`,
-              photos: [`/media/upload/products_pic/${c.photo}`],
-              categorieId: c.categorie_id,
-              portions: (c.portions || []).map((p: any) => Number(p.nb_portion)),
-              likes: 0,
-              dislikes: 0,
-            }))
-          );
-        }
+        setCategories((cats || []).map((c: any) => ({ id: c.id, nom: c.categorie })));
+        setCakes(
+          (catas || []).map((c: any) => ({
+            id: c.id,
+            titre: c.titre,
+            description: c.description,
+            prixPortion: c.prix_portion,
+            photo: `/media/upload/products_pic/${c.photo}`,
+            photos: [`/media/upload/products_pic/${c.photo}`],
+            categorieId: c.categorie_id,
+            portions: (c.portions || []).map((p: any) => Number(p.nb_portion)),
+            likes: 0,
+            dislikes: 0,
+          }))
+        );
       } catch {
-        // keep mock
+        // no mock fallback
+        setCakes([]);
+        setCategories([]);
+      } finally {
+        // done
       }
     })();
     return () => {
@@ -293,7 +293,7 @@ export default function Catalog() {
                 </div>
 
                 <div className="mt-2 flex flex-wrap gap-1">
-                  {cake.portions.slice(0, 4).map((p) => (
+                  {cake.portions.slice(0, 4).map((p: any) => (
                     <span
                       key={p}
                       className="px-1.5 py-0.5 rounded glass text-[10px] text-[#8b5a2b] dark:text-[#d4a373]"
@@ -389,7 +389,7 @@ export default function Catalog() {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent opacity-70 group-hover:opacity-100 transition duration-500" />
                   {/* dots at top center */}
                   <div className="absolute top-4 left-1/2 -translate-x-1/2 flex gap-2 z-10">
-                    {selected.photos.map((_, idx) => (
+                    {selected.photos.map((_: any, idx: any) => (
                       <button
                         key={idx}
                         onClick={() => setImgIdx(idx)}
@@ -465,7 +465,7 @@ export default function Catalog() {
                       Portions disponibles
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {selected.portions.map((p) => (
+                      {selected.portions.map((p: any) => (
                         <span
                           key={p}
                           className="px-2.5 py-1 rounded-md glass text-xs text-[#8b5a2b] dark:text-[#d4a373]"
@@ -689,8 +689,8 @@ export default function Catalog() {
                         value={orderPortion}
                         onChange={(v) => setOrderPortion(Number(v))}
                         options={(cake?.portions?.length ? cake.portions : allPortions.map((p) => p.nb))
-                          .filter((p) => p >= 4)
-                          .map((p) => ({ value: p, label: `${p} personnes` }))}
+                          .filter((p: any) => p >= 4)
+                          .map((p: any) => ({ value: p, label: `${p} personnes` }))}
                       />
                       <div>
                         <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">

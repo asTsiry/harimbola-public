@@ -2,7 +2,6 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { categories as mockCategories, cakes as mockCakes } from "@/lib/mockData";
 import { fetchCategories, fetchCatalogues } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Cake, Heart, Baby, Snowflake, Sparkles, Cookie, GlassWater } from "lucide-react";
@@ -39,8 +38,8 @@ const cardImages = [
 ];
 
 export default function Categories() {
-  const [categories, setCategories] = useState(mockCategories);
-  const [cakes, setCakes] = useState(mockCakes);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [cakes, setCakes] = useState<any[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,25 +47,23 @@ export default function Categories() {
       try {
         const [cats, catas] = await Promise.all([fetchCategories(), fetchCatalogues()]);
         if (cancelled) return;
-        if (cats?.length) setCategories(cats.map((c: any) => ({ id: c.id, nom: c.categorie })));
-        if (catas?.length) {
-          setCakes(
-            catas.map((c: any) => ({
-              id: c.id,
-              titre: c.titre,
-              description: c.description,
-              prixPortion: c.prix_portion,
-              photo: `/media/upload/products_pic/${c.photo}`,
-              photos: [`/media/upload/products_pic/${c.photo}`],
-              categorieId: c.categorie_id,
-              portions: (c.portions || []).map((p: any) => Number(p.nb_portion)),
-              likes: 0,
-              dislikes: 0,
-            }))
-          );
-        }
+        setCategories((cats || []).map((c: any) => ({ id: c.id, nom: c.categorie })));
+        setCakes(
+          (catas || []).map((c: any) => ({
+            id: c.id,
+            titre: c.titre,
+            description: c.description,
+            prixPortion: c.prix_portion,
+            photo: `/media/upload/products_pic/${c.photo}`,
+            photos: [`/media/upload/products_pic/${c.photo}`],
+            categorieId: c.categorie_id,
+            portions: (c.portions || []).map((p: any) => Number(p.nb_portion)),
+            likes: 0,
+            dislikes: 0,
+          }))
+        );
       } catch {
-        // keep mock
+        // no mock fallback
       }
     })();
     return () => {
