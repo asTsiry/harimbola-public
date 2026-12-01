@@ -55,6 +55,21 @@ services:
     depends_on:
       - api
 
+  manager:
+    build: ../harimbola-manager
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NODE_ENV: development
+    ports:
+      - "3001:3000"
+    volumes:
+      - ../harimbola-manager:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - api
+    command: sh -c "npm install && npm run dev"
+
   pgadmin:
     image: dpage/pgadmin4:latest
     environment:
