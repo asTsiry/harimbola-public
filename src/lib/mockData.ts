@@ -91,11 +91,11 @@ export const cakes: Cake[] = [
 export const formatAriary = (n: number) =>
   new Intl.NumberFormat("fr-MG").format(n) + " Ar";
 
-const CDN = process.env.NEXT_PUBLIC_CDN_URL || "http://localhost:8080";
-export const mediaUrl = (path: string) => `${CDN}${path.startsWith("/") ? path : "/" + path}`;
+const CDN = process.env.NEXT_PUBLIC_CDN_URL || "";
+export const mediaUrl = (path: string) => (CDN ? `${CDN}${path.startsWith("/") ? path : "/" + path}` : path.startsWith("/") ? path : `/${path}`);
 export const imgFor = (photo?: string) => {
-  if (!photo) return `${CDN}/media/gen/hero.jpg`;
+  if (!photo) return mediaUrl("/media/gen/hero.jpg");
   if (photo.includes("://")) return photo;
   const path = photo.startsWith("/") ? photo : photo.startsWith("bg") ? `/media/bg/${photo}` : `/media/gen/${photo}`;
-  return `${CDN}${path}`;
+  return mediaUrl(path);
 };
