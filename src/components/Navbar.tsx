@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Phone, Moon, Sun, ShoppingCart } from "lucide-react";
+import { Menu, X, Phone, Moon, Sun, ShoppingCart, Package, Settings, LogOut } from "lucide-react";
+import Link from "next/link";
 import { useTheme } from "next-themes";
 import Image from "next/image";
 import { useCart } from "@/components/CartProvider";
@@ -20,8 +21,25 @@ export default function Navbar() {
   const { theme, setTheme } = useTheme();
   const { count } = useCart();
   const [mounted, setMounted] = useState(false);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => setMounted(true), []);
+  const [userMenu, setUserMenu] = useState(false);
+  const [userName, setUserName] = useState<string | null>(null);
+  const [userPhoto, setUserPhoto] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setMounted(true);
+      try {
+        const raw = localStorage.getItem("harimbola_anon_user");
+        if (raw) {
+          const u = JSON.parse(raw);
+          setUserName(u.name || "Visiteur");
+          setUserPhoto(u.photo || null);
+        }
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -90,6 +108,56 @@ export default function Navbar() {
                 <Moon className="w-4 h-4" />
               )}
             </button>
+            {userName && (
+              <div className="relative">
+                <button
+                  onClick={() => setUserMenu((v) => !v)}
+                  className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full glass hover:scale-105 transition"
+                >
+                  {userPhoto ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`http://localhost:8080/media/upload/${userPhoto}`}
+                      alt={userName}
+                      className="w-7 h-7 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#e8a0a0] to-[#c97b7b] flex items-center justify-center text-white text-xs font-bold">
+                      {userName[0]?.toUpperCase()}
+                    </span>
+                  )}
+                  <span className="text-xs text-[#2a1d13] dark:text-[#f5e9d3] max-w-[90px] truncate">{userName}</span>
+                </button>
+                <AnimatePresence>
+                  {userMenu && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      className="absolute right-0 mt-2 w-52 rounded-2xl bg-white dark:bg-[#0a0604] border border-[#e8a0a0]/30 shadow-2xl p-1.5 z-50"
+                    >
+                      <Link href="/compte" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/15">
+                        <Settings className="w-4 h-4" /> Paramètres du compte
+                      </Link>
+                      <Link href="/commandes" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/15">
+                        <Package className="w-4 h-4" /> Mes commandes
+                      </Link>
+                      <button
+                        onClick={() => {
+                          setUserName(null);
+                          setUserMenu(false);
+                          localStorage.removeItem("harimbola_anon_user");
+                          localStorage.removeItem("harimbola_contact");
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-red-500 hover:bg-red-50"
+                      >
+                        <LogOut className="w-4 h-4" /> Déconnexion
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
             <button
               onClick={() => window.dispatchEvent(new CustomEvent("open-order", { detail: { model: "Model Simple" } }))}
               className="ml-2 px-5 py-2 rounded-full bg-gradient-to-r from-[#d4a373] to-[#8b5a2b] text-[#1a120b] font-semibold text-sm hover:shadow-[0_0_24px_rgba(212,163,115,0.5)] transition"

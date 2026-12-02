@@ -415,7 +415,7 @@ export default function CheckoutModal() {
                                 await fetch(`${API_URL}/users/${anon.id}`, {
                                   method: "PUT",
                                   headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ name: fullName, contact: contact.phone, adresse: searchAddr || undefined }),
+                                  body: JSON.stringify({ name: fullName, contact: contact.phone, email: contact.email || undefined, adresse: searchAddr || undefined }),
                                 });
                                 localStorage.setItem(
                                   "harimbola_anon_user",
