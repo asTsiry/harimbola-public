@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Info, Loader2 } from "lucide-react";
+import { X, Info, Loader2, AlertCircle, Pencil } from "lucide-react";
 import Image from "next/image";
 import { useCart } from "@/components/CartProvider";
 import { formatAriary } from "@/lib/mockData";
@@ -20,6 +20,27 @@ export default function CheckoutModal() {
   const [orderType, setOrderType] = useState<"recup" | "livraison">("recup");
   const [paying, setPaying] = useState(false);
   const [searchAddr, setSearchAddr] = useState("");
+  const [contact, setContact] = useState({ firstName: "", lastName: "", email: "", phone: "" });
+  const [editContact, setEditContact] = useState(true);
+  const contactValid = contact.firstName.trim() && contact.lastName.trim() && contact.phone.trim();
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const raw = localStorage.getItem("harimbola_contact");
+        if (raw) {
+          const c = JSON.parse(raw);
+          if (c?.firstName || c?.phone) {
+            setContact({ firstName: c.firstName || "", lastName: c.lastName || "", email: c.email || "", phone: c.phone || "" });
+            setEditContact(false);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
   const [distance, setDistance] = useState<number | null>(null);
   const [commandeId, setCommandeId] = useState<number | null>(null);
   const [trackingCode, setTrackingCode] = useState<string | null>(null);
@@ -234,47 +255,88 @@ export default function CheckoutModal() {
                           <p className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
                             Payez par mobile money (Airtel Money, MVola, Orange Money) ou carte bancaire. Vous serez redirigé vers Papi pour finaliser le paiement.
                           </p>
-                          <div className="grid grid-cols-2 gap-3">
-                            <div>
-                              <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
-                                Prénom <span className="text-red-500">*</span>
-                              </label>
-                              <input
-                                placeholder="Jean"
-                                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
-                              />
+                          {editContact ? (
+                            <>
+                              <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                  <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
+                                    Prénom <span className="text-red-500">*</span>
+                                  </label>
+                                  <input
+                                    value={contact.firstName}
+                                    onChange={(e) => setContact({ ...contact, firstName: e.target.value })}
+                                    placeholder="Jean"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
+                                    Nom <span className="text-red-500">*</span>
+                                  </label>
+                                  <input
+                                    value={contact.lastName}
+                                    onChange={(e) => setContact({ ...contact, lastName: e.target.value })}
+                                    placeholder="Dupont"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                                  />
+                                </div>
+                              </div>
+                              <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                  <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
+                                    Email
+                                  </label>
+                                  <input
+                                    type="email"
+                                    value={contact.email}
+                                    onChange={(e) => setContact({ ...contact, email: e.target.value })}
+                                    placeholder="john@example.com"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
+                                    Téléphone <span className="text-red-500">*</span>
+                                  </label>
+                                  <input
+                                    value={contact.phone}
+                                    onChange={(e) => setContact({ ...contact, phone: e.target.value })}
+                                    placeholder="+261 ..."
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                                  />
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setEditContact(false)}
+                                className="text-xs text-[#c97b7b] dark:text-[#e8a0a0] hover:underline"
+                              >
+                                Enregistrer les informations
+                              </button>
+                            </>
+                          ) : (
+                            <div className="relative bg-[#f0e0d4] dark:bg-[#050302] rounded-2xl p-4 pr-10">
+                              <button
+                                type="button"
+                                onClick={() => setEditContact(true)}
+                                className="absolute top-2 right-2 p-1.5 rounded-lg hover:bg-[#e8a0a0]/20 text-[#8b5a2b] dark:text-[#d4a373]"
+                                title="Modifier"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                {contact.firstName} {contact.lastName}
+                              </div>
+                              <div className="text-xs text-[#6b5a4a] dark:text-[#a89880] mt-1">
+                                {contact.phone}
+                              </div>
+                              {contact.email && (
+                                <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
+                                  {contact.email}
+                                </div>
+                              )}
                             </div>
-                            <div>
-                              <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
-                                Nom <span className="text-red-500">*</span>
-                              </label>
-                              <input
-                                placeholder="Dupont"
-                                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
-                              />
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-3">
-                            <div>
-                              <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
-                                Email
-                              </label>
-                              <input
-                                type="email"
-                                placeholder="john@example.com"
-                                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
-                                Téléphone <span className="text-red-500">*</span>
-                              </label>
-                              <input
-                                placeholder="+261 ..."
-                                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
-                              />
-                            </div>
-                          </div>
+                          )}
                           <div className="border-t border-[#e8a0a0]/20" />
                           <table className="w-full text-sm">
                             <tbody>
@@ -334,9 +396,41 @@ export default function CheckoutModal() {
                           </div>
                         </div>
                       </div>
+                      {!contactValid && (
+                        <div className="flex items-center justify-center gap-1.5 text-xs text-red-500 mt-2">
+                          <AlertCircle className="w-3.5 h-3.5" />
+                          <span>Veuillez remplir le prénom, le nom et le téléphone pour payer.</span>
+                        </div>
+                      )}
                       <div className="flex justify-center mt-4">
                         <button
-                          onClick={() => {
+                          disabled={!contactValid}
+                          onClick={async () => {
+                            // save the real contact info on the anonymous user
+                            try {
+                              const raw = localStorage.getItem("harimbola_anon_user");
+                              if (raw) {
+                                const anon = JSON.parse(raw);
+                                const fullName = `${contact.firstName} ${contact.lastName}`.trim();
+                                await fetch(`${API_URL}/users/${anon.id}`, {
+                                  method: "PUT",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ name: fullName, contact: contact.phone, adresse: searchAddr || undefined }),
+                                });
+                                localStorage.setItem(
+                                  "harimbola_anon_user",
+                                  JSON.stringify({ id: anon.id, name: fullName })
+                                );
+                              }
+                            } catch {
+                              // ignore
+                            }
+                            try {
+                              localStorage.setItem("harimbola_contact", JSON.stringify(contact));
+                            } catch {
+                              // ignore
+                            }
+                            setEditContact(false);
                             const PAPI_ORIGIN = "https://payment-form.papi.mg";
                             const paymentLink = "https://payment-form.papi.mg/demo/payments/mock";
                             const paymentWindow = window.open(paymentLink, "payment-form-window", "width=500,height=700");
@@ -356,7 +450,7 @@ export default function CheckoutModal() {
                                 fetch(`${API_URL}/commandes/${commandeId}`, {
                                   method: "PUT",
                                   headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ etat: "Confirmé" }),
+                                  body: JSON.stringify({ etat: "Confirmé", adresse_livraison: searchAddr || undefined }),
                                 }).catch(() => {});
                               }
                               setDone(true);
@@ -370,7 +464,7 @@ export default function CheckoutModal() {
                               }
                             }, 1000);
                           }}
-                          className="px-10 py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm hover:shadow transition"
+                          className="px-10 py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm hover:shadow transition disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           Payez maintenant
                         </button>
