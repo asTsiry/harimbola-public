@@ -1,4 +1,5 @@
 import Navbar from "@/components/Navbar";
+import VisitTracker from "@/components/VisitTracker";
 import Hero from "@/components/sections/Hero";
 
 import Categories from "@/components/sections/Categories";
@@ -12,6 +13,7 @@ import Footer from "@/components/Footer";
 export default function Home() {
   return (
     <main className="min-h-screen">
+      <VisitTracker />
       <Navbar />
       <Hero />
       <Categories />
