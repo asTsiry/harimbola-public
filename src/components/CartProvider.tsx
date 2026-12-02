@@ -4,6 +4,7 @@ import { createContext, useContext, useState, ReactNode, useEffect } from "react
 
 export type CartItem = {
   id: number;
+  catalogueId?: number | null;
   titre: string;
   photo: string;
   prix: number;

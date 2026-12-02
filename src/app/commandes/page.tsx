@@ -85,6 +85,12 @@ export default function CommandesPage() {
                   {STEPS.map((s, i) => {
                     const done = i <= active;
                     const isCurrent = i === active;
+                    const label =
+                      s.key === "recup"
+                        ? o.type === "livraison"
+                          ? "À livrer"
+                          : "À récupérer"
+                        : s.label;
                     return (
                       <div key={s.key} className="flex items-center flex-1 last:flex-none">
                         <button
@@ -101,7 +107,7 @@ export default function CommandesPage() {
                             <s.icon className="w-4 h-4" />
                           </div>
                           <span className={`text-[10px] font-semibold ${done ? "text-[#c97b7b] dark:text-[#e8a0a0]" : "text-[#6b5a4a] dark:text-[#a89880]"}`}>
-                            {s.label}
+                            {label}
                           </span>
                         </button>
                         {i < STEPS.length - 1 && (

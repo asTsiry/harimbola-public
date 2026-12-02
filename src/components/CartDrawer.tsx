@@ -7,14 +7,71 @@ import Image from "next/image";
 import dynamic from "next/dynamic";
 import { useCart } from "@/components/CartProvider";
 import { formatAriary, imgFor } from "@/lib/mockData";
+import { API_URL } from "@/lib/api";
+import { getOrCreateAnonUser } from "@/lib/identity";
 const DateTimeInput = dynamic(() => import("@/components/DateTimeInput"), { ssr: false });
 
 export default function CartDrawer() {
-  const { items, removeItem, total, count } = useCart();
+  const { items, removeItem, total, count, clear } = useCart();
   const [open, setOpen] = useState(false);
   const [orderType, setOrderType] = useState<"recup" | "livraison">("livraison");
   const [orderDate, setOrderDate] = useState("");
   const [orderTime, setOrderTime] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const placeOrder = async () => {
+    if (!orderDate || !orderTime || items.length === 0) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      let anon = await getOrCreateAnonUser(API_URL);
+      if (!anon?.id) {
+        await new Promise((r) => setTimeout(r, 400));
+        anon = await getOrCreateAnonUser(API_URL);
+      }
+      const res = await fetch(`${API_URL}/commandes/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: anon?.id || null,
+          type: orderType,
+          date_livraison: `${orderDate}T${orderTime}:00`,
+          prix_total: total,
+          etat: "Non confirmé",
+          items: items.map((it) => ({
+            catalogue_id: it.catalogueId ?? null,
+            qte: it.qty,
+            prix_unitaire: it.prix,
+            total: it.total,
+          })),
+        }),
+      });
+      if (!res.ok) throw new Error("create failed");
+      const data = await res.json();
+      const snapshotTotal = total;
+      const snapshotItems = [...items];
+      clear();
+      setOpen(false);
+      window.dispatchEvent(
+        new CustomEvent("open-checkout", {
+          detail: {
+            type: orderType,
+            date: orderDate,
+            time: orderTime,
+            commandeId: data.id,
+            trackingCode: data.tracking_code,
+            total: snapshotTotal,
+            items: snapshotItems,
+          },
+        })
+      );
+    } catch {
+      setError("Impossible de créer la commande. Veuillez réessayer.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     const handler = () => setOpen(true);
@@ -167,19 +224,19 @@ export default function CartDrawer() {
                     <span>Veuillez choisir une date et une heure pour continuer.</span>
                   </div>
                 )}
+                {error && (
+                  <div className="flex items-center justify-center gap-1.5 text-xs text-red-500">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
                 <button
-                  disabled={!orderDate || !orderTime}
-                  onClick={() => {
-                    setOpen(false);
-                    window.dispatchEvent(
-                      new CustomEvent("open-checkout", {
-                        detail: { type: orderType, date: orderDate, time: orderTime },
-                      })
-                    );
-                  }}
-                  className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={!orderDate || !orderTime || submitting}
+                  onClick={placeOrder}
+                  className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
                 >
-                  Passer la commande
+                  {submitting && <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
+                  {submitting ? "Création..." : "Passer la commande"}
                 </button>
               </div>
             )}

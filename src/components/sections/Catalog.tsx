@@ -196,7 +196,7 @@ export default function Catalog() {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail as { item: CartItem; index: number };
       const it = detail.item;
-      setOrderCake(null);
+      setOrderCake(it.catalogueId ?? null);
       setOrderOpen(true);
       setEditingIndex(detail.index);
       setOrderModel(it.titre);
@@ -995,6 +995,7 @@ export default function Catalog() {
                         onClick={() => {
                           const item: CartItem = {
                             id: Date.now(),
+                            catalogueId: orderCake,
                             titre: orderModel || "Model Simple",
                             photo: cake?.photos?.[0] ?? "montagne.jpg",
                             prix: orderPrix,
@@ -1073,6 +1074,7 @@ export default function Catalog() {
                     const cake = orderCake ? cakes.find((c) => c.id === orderCake) : null;
                     const item: CartItem = {
                       id: Date.now(),
+                      catalogueId: orderCake,
                       titre: orderModel || "Model Simple",
                       photo: cake?.photos?.[0] ?? "montagne.jpg",
                       prix: orderPrix,
