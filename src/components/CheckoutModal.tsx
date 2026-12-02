@@ -12,7 +12,7 @@ import dynamic from "next/dynamic";
 const LocationPicker = dynamic(() => import("@/components/LocationPicker"), { ssr: false });
 
 export default function CheckoutModal() {
-  const { clear, total } = useCart();
+  const { items, clear, total } = useCart();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -21,6 +21,8 @@ export default function CheckoutModal() {
   const [paying, setPaying] = useState(false);
   const [searchAddr, setSearchAddr] = useState("");
   const [distance, setDistance] = useState<number | null>(null);
+  const [commandeId, setCommandeId] = useState<number | null>(null);
+  const [trackingCode, setTrackingCode] = useState<string | null>(null);
   const [config, setConfig] = useState<{ minFee: number; surcharge: number; freeKm: number }>({ minFee: 10000, surcharge: 1000, freeKm: 10 });
 
   useEffect(() => {
@@ -51,17 +53,55 @@ export default function CheckoutModal() {
   const hasDelivery = orderType === "livraison";
 
   useEffect(() => {
-    const handler = (e: Event) => {
+    const handler = async (e: Event) => {
       const detail = (e as CustomEvent).detail as { type?: "recup" | "livraison"; date?: string; time?: string } | undefined;
       setOpen(true);
       setStep(1);
       setLocation(null);
       setDone(false);
+      setCommandeId(null);
       setOrderType(detail?.type || "recup");
+      // create the commande (cart) as "Non confirmé"
+      try {
+        const payload = {
+          user_id: (() => {
+            try {
+              const raw = localStorage.getItem("harimbola_anon_user");
+              return raw ? JSON.parse(raw).id : null;
+            } catch {
+              return null;
+            }
+          })(),
+          type: detail?.type || "recup",
+          date_livraison: detail?.date
+            ? `${detail.date}T${detail.time || "00:00"}:00`
+            : null,
+          prix_total: total,
+          etat: "Non confirmé",
+          items: items.map((it) => ({
+            catalogue_id: it.id,
+            qte: it.qty,
+            prix_unitaire: it.prix,
+            total: it.total,
+          })),
+        };
+        const res = await fetch(`${API_URL}/commandes/`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setCommandeId(data.id);
+          setTrackingCode(data.tracking_code);
+        }
+      } catch {
+        // ignore
+      }
     };
     window.addEventListener("open-checkout", handler);
     return () => window.removeEventListener("open-checkout", handler);
-  }, []);
+  }, [items, total]);
 
   if (!open) return null;
 
@@ -97,6 +137,11 @@ export default function CheckoutModal() {
               <p className="mt-2 text-sm text-[#6b5a4a] dark:text-[#a89880]">
                 Merci pour votre commande.
               </p>
+              {trackingCode && (
+                <p className="mt-3 text-sm font-semibold text-[#8b5a2b] dark:text-[#d4a373]">
+                  Code de suivi : <span className="font-mono">{trackingCode}</span>
+                </p>
+              )}
               <button
                 onClick={() => {
                   clear();
@@ -307,6 +352,13 @@ export default function CheckoutModal() {
                               window.removeEventListener("message", handler);
                               clearInterval(checkClosed);
                               setPaying(false);
+                              if (commandeId != null) {
+                                fetch(`${API_URL}/commandes/${commandeId}`, {
+                                  method: "PUT",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ etat: "Confirmé" }),
+                                }).catch(() => {});
+                              }
                               setDone(true);
                             };
                             window.addEventListener("message", handler);
