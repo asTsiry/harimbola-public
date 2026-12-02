@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Trash2 } from "lucide-react";
+import { X, Trash2, AlertCircle } from "lucide-react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { useCart } from "@/components/CartProvider";
@@ -41,7 +41,6 @@ export default function CartDrawer() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-sm"
-          onClick={() => setOpen(false)}
         >
           <motion.div
             initial={{ x: "100%" }}
@@ -162,7 +161,14 @@ export default function CartDrawer() {
                   required
                 />
                 </div>
+                {(!orderDate || !orderTime) && (
+                  <div className="flex items-center justify-center gap-1.5 text-xs text-red-500">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    <span>Veuillez choisir une date et une heure pour continuer.</span>
+                  </div>
+                )}
                 <button
+                  disabled={!orderDate || !orderTime}
                   onClick={() => {
                     setOpen(false);
                     window.dispatchEvent(
@@ -171,7 +177,7 @@ export default function CartDrawer() {
                       })
                     );
                   }}
-                  className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm"
+                  className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Passer la commande
                 </button>
