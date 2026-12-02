@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, Phone, Moon, Sun, ShoppingCart, Package, Settings, LogOut } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import Image from "next/image";
 import { useCart } from "@/components/CartProvider";
@@ -20,6 +21,9 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const { theme, setTheme } = useTheme();
   const { count } = useCart();
+  const pathname = usePathname();
+  const onHome = pathname === "/";
+  const anchor = (hash: string) => (onHome ? hash : `/${hash}`);
   const [mounted, setMounted] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
   const [userName, setUserName] = useState<string | null>(null);
@@ -60,7 +64,7 @@ export default function Navbar() {
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
-          <a href="#accueil" className="flex items-center gap-3 group">
+          <a href={anchor("#accueil")} className="flex items-center gap-3 group">
             <Image
               src="/logo.png"
               alt="Hari'mbola"
@@ -78,7 +82,7 @@ export default function Navbar() {
             {links.map((l) => (
               <a
                 key={l.href}
-                href={l.href}
+                href={anchor(l.href)}
                 className="relative text-sm uppercase tracking-widest text-[#2a1d13] dark:text-[#f5e9d3]/80 hover:text-[#8b5a2b] dark:text-[#d4a373] transition group"
               >
                 {l.label}
@@ -142,6 +146,12 @@ export default function Navbar() {
                       <Link href="/commandes" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/15">
                         <Package className="w-4 h-4" /> Mes commandes
                       </Link>
+                      <Link href="/connexion" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/15">
+                        <LogOut className="w-4 h-4 rotate-180" /> Se connecter
+                      </Link>
+                      <Link href="/inscription" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/15">
+                        <Settings className="w-4 h-4" /> Créer un compte
+                      </Link>
                       <button
                         onClick={() => {
                           setUserName(null);
@@ -188,7 +198,7 @@ export default function Navbar() {
               {links.map((l) => (
                 <a
                   key={l.href}
-                  href={l.href}
+                  href={anchor(l.href)}
                   onClick={() => setOpen(false)}
                   className="text-lg text-[#2a1d13] dark:text-[#f5e9d3]/90 hover:text-[#8b5a2b] dark:text-[#d4a373]"
                 >

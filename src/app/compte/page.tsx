@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { API_URL } from "@/lib/api";
 import { getOrCreateAnonUser } from "@/lib/identity";
+import PhoneInput from "@/components/PhoneInput";
 
 export default function ComptePage() {
   const [user, setUser] = useState<any>(null);
@@ -135,11 +136,7 @@ export default function ComptePage() {
               </div>
               <div>
                 <label className="block text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1">Contact</label>
-                <input
-                  value={form.contact}
-                  onChange={(e) => setForm({ ...form, contact: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm"
-                />
+                <PhoneInput value={form.contact} onChange={(v) => setForm({ ...form, contact: v })} />
               </div>
               <div>
                 <label className="block text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1">Adresse</label>

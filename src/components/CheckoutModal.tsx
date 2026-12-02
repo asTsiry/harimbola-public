@@ -7,6 +7,8 @@ import Image from "next/image";
 import { useCart } from "@/components/CartProvider";
 import { formatAriary } from "@/lib/mockData";
 import { API_URL } from "@/lib/api";
+import PhoneInput from "@/components/PhoneInput";
+import { MG_PHONE_REGEX } from "@/components/PhoneInput";
 import dynamic from "next/dynamic";
 
 const LocationPicker = dynamic(() => import("@/components/LocationPicker"), { ssr: false });
@@ -22,7 +24,11 @@ export default function CheckoutModal() {
   const [searchAddr, setSearchAddr] = useState("");
   const [contact, setContact] = useState({ firstName: "", lastName: "", email: "", phone: "" });
   const [editContact, setEditContact] = useState(true);
-  const contactValid = contact.firstName.trim() && contact.lastName.trim() && contact.phone.trim();
+  const contactValid = Boolean(
+    contact.firstName.trim() &&
+      contact.lastName.trim() &&
+      MG_PHONE_REGEX.test(contact.phone.replace(/^\+?261/, "").replace(/^0/, ""))
+  );
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -298,11 +304,10 @@ export default function CheckoutModal() {
                                   <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
                                     Téléphone <span className="text-red-500">*</span>
                                   </label>
-                                  <input
+                                  <PhoneInput
                                     value={contact.phone}
-                                    onChange={(e) => setContact({ ...contact, phone: e.target.value })}
-                                    placeholder="+261 ..."
-                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                                    onChange={(v) => setContact({ ...contact, phone: v })}
+                                    required
                                   />
                                 </div>
                               </div>

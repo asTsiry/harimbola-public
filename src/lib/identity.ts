@@ -1,52 +1,77 @@
+import { setCookie, getCookie } from "./cookies";
+
 const KEY = "harimbola_anon_user";
 
-export type AnonUser = { id: number; name: string; photo?: string | null };
+export type AnonUser = { id: number; name: string; photo?: string | null; account_code?: string | null };
 
-export async function getOrCreateAnonUser(apiUrl: string): Promise<AnonUser> {
-  if (typeof window === "undefined") return { id: 0, name: "Visiteur" };
-  let preferredName: string | null = null;
+function persist(u: AnonUser) {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as AnonUser;
-      if (parsed?.name) preferredName = parsed.name;
-      if (parsed?.id && parsed?.name) {
-        // verify it still exists in the API and refresh photo/name
-        const check = await fetch(`${apiUrl}/users/${parsed.id}`);
-        if (check.ok) {
-          const u = await check.json();
-          const fresh: AnonUser = { id: u.id, name: u.name, photo: u.photo };
-          localStorage.setItem(KEY, JSON.stringify(fresh));
-          return fresh;
-        }
-      }
-    }
+    localStorage.setItem(KEY, JSON.stringify(u));
   } catch {
     // ignore
   }
-  // keep the user's previously chosen name if the stored account no longer exists
+  try {
+    setCookie("harimbola_account", JSON.stringify(u));
+  } catch {
+    // ignore
+  }
+}
+
+export async function getOrCreateAnonUser(apiUrl: string): Promise<AnonUser> {
+  if (typeof window === "undefined") return { id: 0, name: "Visiteur" };
+
+  let stored: AnonUser | null = null;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) stored = JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  if (!stored) {
+    try {
+      const c = getCookie("harimbola_account");
+      if (c) stored = JSON.parse(c);
+    } catch {
+      // ignore
+    }
+  }
+
+  if (stored?.id) {
+    try {
+      const check = await fetch(`${apiUrl}/users/${stored.id}`);
+      if (check.ok) {
+        const u = await check.json();
+        const fresh: AnonUser = { id: u.id, name: u.name, photo: u.photo, account_code: u.account_code };
+        persist(fresh);
+        return fresh;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const preferredName = stored?.name;
   const name = preferredName || `Visiteur${Math.floor(Math.random() * 9000) + 1000}`;
-  const password = Math.random().toString(36).slice(2) + "A1";
+  const password = "Qwerty12345";
   try {
     const res = await fetch(`${apiUrl}/users/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, password, roles: "customer" }),
+      body: JSON.stringify({ name, password, roles: "visitor" }),
     });
     if (res.ok) {
       const data = await res.json();
-      const u: AnonUser = { id: data.id, name: data.name, photo: data.photo };
-      localStorage.setItem(KEY, JSON.stringify(u));
+      const u: AnonUser = { id: data.id, name: data.name, photo: data.photo, account_code: data.account_code };
+      persist(u);
       return u;
     }
-    // name already taken: find the existing user
     const list = await fetch(`${apiUrl}/users/`);
     if (list.ok) {
       const users = await list.json();
       const found = (users || []).find((x: { name: string }) => x.name === name);
       if (found) {
-        const u: AnonUser = { id: found.id, name: found.name, photo: found.photo };
-        localStorage.setItem(KEY, JSON.stringify(u));
+        const u: AnonUser = { id: found.id, name: found.name, photo: found.photo, account_code: found.account_code };
+        persist(u);
         return u;
       }
     }
@@ -54,6 +79,6 @@ export async function getOrCreateAnonUser(apiUrl: string): Promise<AnonUser> {
     // ignore
   }
   const fallback: AnonUser = { id: 0, name };
-  localStorage.setItem(KEY, JSON.stringify(fallback));
+  persist(fallback);
   return fallback;
 }

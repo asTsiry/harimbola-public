@@ -6,10 +6,12 @@ import { useState } from "react";
 import Image from "next/image";
 import { mediaUrl } from "@/lib/mockData";
 import dynamic from "next/dynamic";
+import PhoneInput from "@/components/PhoneInput";
 const DateTimeInput = dynamic(() => import("@/components/DateTimeInput"), { ssr: false });
 
 export default function Contact() {
   const [sent, setSent] = useState(false);
+  const [phone, setPhone] = useState("");
   const [rdvDate, setRdvDate] = useState("");
   const [rdvTime, setRdvTime] = useState("");
 
@@ -79,11 +81,7 @@ export default function Contact() {
                     <label className="block text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1">
                       Contact <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      required
-                      placeholder="Contact"
-                      className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#1a120b]/5 border border-[#d4a373]/20 text-[#2a1d13] dark:text-[#f5e9d3] placeholder:text-[#6b5a4a] dark:placeholder:text-[#a89880]/60 focus:outline-none focus:border-[#d4a373]"
-                    />
+                    <PhoneInput value={phone} onChange={setPhone} required />
                   </div>
                 </div>
                 <div>
