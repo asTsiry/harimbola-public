@@ -22,6 +22,7 @@ export default function CheckoutModal() {
   const [orderType, setOrderType] = useState<"recup" | "livraison">("recup");
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
+  const [payAmount, setPayAmount] = useState(0);
   const [searchAddr, setSearchAddr] = useState("");
   const [contact, setContact] = useState({ firstName: "", lastName: "", email: "", phone: "" });
   const [editContact, setEditContact] = useState(true);
@@ -80,6 +81,9 @@ export default function CheckoutModal() {
     : config.minFee + Math.ceil(distance - config.freeKm) * config.surcharge;
 
   const hasDelivery = orderType === "livraison";
+  const totalToPay = orderTotal + (hasDelivery ? deliveryFee : 0);
+  const minPay = Math.min(totalToPay, Math.max(300, Math.ceil(totalToPay / 3)));
+  const pay = Math.min(Math.max(payAmount || totalToPay, minPay), totalToPay);
 
   useEffect(() => {
     const handler = async (e: Event) => {
@@ -95,6 +99,7 @@ export default function CheckoutModal() {
       setCommandeId(detail?.commandeId ?? null);
       setTrackingCode(detail?.trackingCode ?? null);
       setOrderTotal(detail?.total ?? total);
+      setPayAmount(detail?.total ?? total);
     };
     window.addEventListener("open-checkout", handler);
     return () => window.removeEventListener("open-checkout", handler);
@@ -197,6 +202,7 @@ export default function CheckoutModal() {
                     <button
                       onClick={() => {
                         setStep(2);
+                        setPayAmount(orderTotal + deliveryFee);
                         // persist the delivery fee as soon as the place is confirmed
                         if (commandeId != null) {
                           fetch(`${API_URL}/commandes/${commandeId}`, {
@@ -327,6 +333,73 @@ export default function CheckoutModal() {
                             </div>
                           )}
                           <div className="border-t border-[#e8a0a0]/20" />
+                          <div className="rounded-2xl bg-[#f0e0d4] dark:bg-[#050302] p-3 space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                Montant à payer
+                              </span>
+                              <span className="font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
+                                {formatAriary(pay)}
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={minPay}
+                              max={totalToPay}
+                              step={1}
+                              value={pay}
+                              onChange={(e) => setPayAmount(Number(e.target.value))}
+                              className="w-full accent-[#c97b7b]"
+                            />
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
+                              <span>Min {formatAriary(minPay)}</span>
+                              <input
+                                type="number"
+                                min={minPay}
+                                max={totalToPay}
+                                value={pay}
+                                onChange={(e) => {
+                                  const v = Number(e.target.value);
+                                  setPayAmount(Number.isNaN(v) ? minPay : v);
+                                }}
+                                onBlur={(e) => {
+                                  const v = Number(e.target.value);
+                                  setPayAmount(Math.min(Math.max(Number.isNaN(v) ? minPay : v, minPay), totalToPay));
+                                }}
+                                className="w-28 px-2 py-1 rounded-lg bg-white dark:bg-[#0a0604] border border-[#e8a0a0]/30 text-right text-xs text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                              />
+                              <span>Max {formatAriary(totalToPay)}</span>
+                            </div>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setPayAmount(minPay)}
+                                className={`flex-1 py-1.5 rounded-full text-xs font-semibold transition ${
+                                  pay === minPay
+                                    ? "bg-[#c97b7b] text-white"
+                                    : "bg-white dark:bg-[#0a0604] text-[#8b5a2b] dark:text-[#d4a373] border border-[#e8a0a0]/30"
+                                }`}
+                              >
+                                Avance (1/3)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPayAmount(totalToPay)}
+                                className={`flex-1 py-1.5 rounded-full text-xs font-semibold transition ${
+                                  pay === totalToPay
+                                    ? "bg-[#c97b7b] text-white"
+                                    : "bg-white dark:bg-[#0a0604] text-[#8b5a2b] dark:text-[#d4a373] border border-[#e8a0a0]/30"
+                                }`}
+                              >
+                                Payer le total
+                              </button>
+                            </div>
+                            {pay < totalToPay && (
+                              <p className="text-[11px] text-[#8b5a2b] dark:text-[#d4a373]">
+                                Reste à payer après ce versement : {formatAriary(totalToPay - pay)}
+                              </p>
+                            )}
+                          </div>
                           <table className="w-full text-sm">
                             <tbody>
                               <tr>
@@ -429,7 +502,7 @@ export default function CheckoutModal() {
                             setPayError("");
 
                             const reference = trackingCode || `HRB-${commandeId ?? 0}-${Date.now()}`;
-                            const amount = orderTotal + (hasDelivery ? deliveryFee : 0);
+                            const amount = pay;
 
                             // Open the popup synchronously to keep the user gesture
                             const paymentWindow = window.open(
@@ -490,21 +563,29 @@ export default function CheckoutModal() {
                               clearInterval(checkClosed);
 
                               // confirm the outcome server-side (the callback may not reach localhost)
-                              let paid = true;
-                              try {
-                                const check = await fetch(
-                                  `${API_URL}/papi/payment-links/${encodeURIComponent(reference)}`
-                                );
-                                if (check.ok) {
-                                  const status = await check.json();
-                                  paid =
-                                    status.paymentStatus === "SUCCESS" ||
-                                    status.linkStatus === "PAID" ||
-                                    status.paymentStatus == null;
+                              let paid = false;
+                              let reached = false;
+                              for (let attempt = 0; attempt < 6 && !paid; attempt += 1) {
+                                try {
+                                  const check = await fetch(
+                                    `${API_URL}/papi/payment-links/${encodeURIComponent(reference)}`
+                                  );
+                                  if (check.ok) {
+                                    reached = true;
+                                    const status = await check.json();
+                                    paid =
+                                      status.paymentStatus === "SUCCESS" ||
+                                      status.linkStatus === "PAID";
+                                  }
+                                } catch {
+                                  // try again
                                 }
-                              } catch {
-                                // fall back to the popup signal
+                                if (!paid && attempt < 5) {
+                                  await new Promise((r) => setTimeout(r, 1500));
+                                }
                               }
+                              // if Papi could not be reached at all, trust the popup signal
+                              if (!reached) paid = true;
 
                               setPaying(false);
                               if (!paid) {
@@ -516,10 +597,9 @@ export default function CheckoutModal() {
                                   method: "PUT",
                                   headers: { "Content-Type": "application/json" },
                                   body: JSON.stringify({
-                                    etat: "Confirmé",
                                     adresse_livraison: searchAddr || undefined,
                                     frais_livraison: hasDelivery ? deliveryFee : 0,
-                                    prix_total: amount,
+                                    prix_total: totalToPay,
                                     user_id: (() => {
                                       try {
                                         const raw = localStorage.getItem("harimbola_anon_user");
@@ -544,7 +624,7 @@ export default function CheckoutModal() {
                           }}
                           className="px-10 py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm hover:shadow transition disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          Payez maintenant
+                          Payer {formatAriary(pay)}
                         </button>
                       </div>
                     </>
