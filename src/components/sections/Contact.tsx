@@ -7,6 +7,7 @@ import Image from "next/image";
 import { mediaUrl } from "@/lib/mockData";
 import dynamic from "next/dynamic";
 import PhoneInput from "@/components/PhoneInput";
+import { API_URL } from "@/lib/api";
 const DateTimeInput = dynamic(() => import("@/components/DateTimeInput"), { ssr: false });
 
 export default function Contact() {
@@ -14,6 +15,35 @@ export default function Contact() {
   const [phone, setPhone] = useState("");
   const [rdvDate, setRdvDate] = useState("");
   const [rdvTime, setRdvTime] = useState("");
+  const [rdvName, setRdvName] = useState("");
+  const [rdvPhone, setRdvPhone] = useState("");
+  const [rdvSent, setRdvSent] = useState(false);
+  const [rdvSaving, setRdvSaving] = useState(false);
+  const [rdvError, setRdvError] = useState("");
+
+  const submitRdv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rdvName.trim() || !rdvDate || !rdvTime) return;
+    setRdvSaving(true);
+    setRdvError("");
+    try {
+      const res = await fetch(`${API_URL}/rendezvous/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: rdvName.trim(),
+          contact: rdvPhone || null,
+          date: `${rdvDate}T${rdvTime}:00`,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      setRdvSent(true);
+    } catch {
+      setRdvError("Impossible d'envoyer la demande. Veuillez réessayer.");
+    } finally {
+      setRdvSaving(false);
+    }
+  };
 
   return (
     <section id="contact" className="relative py-24 px-4 sm:px-6 lg:px-8 overflow-visible">
@@ -125,23 +155,56 @@ export default function Contact() {
               <h3 className="font-display text-2xl font-bold text-[#2a1d13] dark:text-[#f5e9d3] mb-6">
                 Prendre rendez-vous
               </h3>
-              <form className="space-y-4">
-                <DateTimeInput
-                  date={rdvDate}
-                  time={rdvTime}
-                  onDateChange={setRdvDate}
-                  onTimeChange={setRdvTime}
-                  dateLabel="Date du RDV"
-                  timeLabel="Heure du RDV"
-                  required
-                />
-                <button
-                  type="button"
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl glass text-[#8b5a2b] dark:text-[#d4a373] font-semibold hover:bg-white dark:hover:bg-[#1a120b]/10 transition"
-                >
-                  <Calendar className="w-4 h-4" /> Demander un rendez-vous
-                </button>
-              </form>
+              {rdvSent ? (
+                <div className="flex flex-col items-center justify-center py-6 text-center">
+                  <CheckCircle2 className="w-10 h-10 text-[#8b5a2b] dark:text-[#d4a373] mb-3" />
+                  <p className="text-[#2a1d13] dark:text-[#f5e9d3] font-semibold">
+                    Demande de rendez-vous envoyée !
+                  </p>
+                  <p className="text-sm text-[#6b5a4a] dark:text-[#a89880] mt-1">
+                    Nous vous confirmerons le créneau très vite.
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={submitRdv} className="space-y-4">
+                  <div>
+                    <label className="block text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1">
+                      Nom <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      required
+                      value={rdvName}
+                      onChange={(e) => setRdvName(e.target.value)}
+                      placeholder="Votre nom"
+                      className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#1a120b]/5 border border-[#d4a373]/20 text-[#2a1d13] dark:text-[#f5e9d3] placeholder:text-[#6b5a4a] dark:placeholder:text-[#a89880]/60 focus:outline-none focus:border-[#d4a373]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1">
+                      Contact
+                    </label>
+                    <PhoneInput value={rdvPhone} onChange={setRdvPhone} />
+                  </div>
+                  <DateTimeInput
+                    date={rdvDate}
+                    time={rdvTime}
+                    onDateChange={setRdvDate}
+                    onTimeChange={setRdvTime}
+                    dateLabel="Date du RDV"
+                    timeLabel="Heure du RDV"
+                    required
+                  />
+                  {rdvError && <p className="text-xs text-red-500">{rdvError}</p>}
+                  <button
+                    type="submit"
+                    disabled={!rdvName.trim() || !rdvDate || !rdvTime || rdvSaving}
+                    className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl glass text-[#8b5a2b] dark:text-[#d4a373] font-semibold hover:bg-white dark:hover:bg-[#1a120b]/10 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Calendar className="w-4 h-4" />
+                    {rdvSaving ? "Envoi..." : "Demander un rendez-vous"}
+                  </button>
+                </form>
+              )}
             </div>
 
             <div className="glass rounded-3xl p-6 space-y-4">
