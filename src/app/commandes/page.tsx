@@ -100,6 +100,23 @@ export default function CommandesPage() {
     load();
   }, []);
 
+  useEffect(() => {
+    const handler = () => {
+      (async () => {
+        try {
+          const anon = await getOrCreateAnonUser(API_URL);
+          if (!anon?.id) return;
+          const res = await fetch(`${API_URL}/commandes/?user_id=${anon.id}`);
+          if (res.ok) setOrders(await res.json());
+        } catch {
+          // ignore
+        }
+      })();
+    };
+    window.addEventListener("harimbola:realtime", handler);
+    return () => window.removeEventListener("harimbola:realtime", handler);
+  }, []);
+
   return (
     <main className="min-h-screen">
       <Navbar />

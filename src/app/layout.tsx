@@ -5,6 +5,7 @@ import Providers from "@/components/Providers";
 import { CartProvider } from "@/components/CartProvider";
 import CartDrawer from "@/components/CartDrawer";
 import CheckoutModal from "@/components/CheckoutModal";
+import RealtimeProvider from "@/components/RealtimeProvider";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -33,11 +34,13 @@ export default function RootLayout({
     <html lang="fr" className={`${playfair.variable} ${inter.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased bg-[#f0e0d4] text-[#2a1d13] dark:bg-[#0a0604] dark:text-[#f5e9d3]" suppressHydrationWarning>
         <Providers>
+          <RealtimeProvider>
           <CartProvider>
             {children}
             <CartDrawer />
             <CheckoutModal />
           </CartProvider>
+          </RealtimeProvider>
         </Providers>
       </body>
     </html>
