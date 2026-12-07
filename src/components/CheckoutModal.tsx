@@ -420,6 +420,13 @@ export default function CheckoutModal() {
                                   </td>
                                 </tr>
                               )}
+                              {hasDelivery && (
+                                <tr>
+                                  <td colSpan={2} className="pb-1 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
+                                    Distance depuis notre boutique : ~{distance?.toFixed(2) ?? "0"} km
+                                  </td>
+                                </tr>
+                              )}
                               <tr className="border-t border-[#e8a0a0]/20">
                                 <td className="py-2 font-bold text-[#2a1d13] dark:text-[#f5e9d3]">
                                   Total à payer
@@ -430,21 +437,6 @@ export default function CheckoutModal() {
                               </tr>
                             </tbody>
                           </table>
-                          {hasDelivery && (
-                            <div className="bg-[#f0e0d4] dark:bg-[#050302] rounded-2xl px-4 py-3 flex items-center justify-between">
-                              <div>
-                                <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
-                                  Frais de livraison
-                                </div>
-                                <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
-                                  Distance depuis notre boutique: ~{distance?.toFixed(2) ?? "0"} km
-                                </div>
-                              </div>
-                              <div className="font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
-                                {formatAriary(deliveryFee)}
-                              </div>
-                            </div>
-                          )}
                           <div className="flex items-center justify-center gap-2 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
                             Powered by
                             <Image
