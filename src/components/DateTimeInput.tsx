@@ -79,6 +79,8 @@ export default function DateTimeInput({
     };
   }, [open]);
 
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const selectedDate = date ? new Date(date + "T00:00:00") : null;
   const [h, m] = time ? time.split(":").map(Number) : [12, 0];
 
@@ -95,6 +97,7 @@ export default function DateTimeInput({
   }, [viewDate]);
 
   const selectDate = (d: Date) => {
+    if (d < today) return;
     onDateChange(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
     setOpen(null);
     setCalView("days");
@@ -134,8 +137,9 @@ export default function DateTimeInput({
             value={date}
             onChange={(e) => {
               const v = e.target.value;
-              onDateChange(v);
               const d = new Date(v + "T00:00:00");
+              if (v && !isNaN(d.getTime()) && d < today) return;
+              onDateChange(v);
               if (!isNaN(d.getTime())) setViewDate(d);
             }}
             onFocus={() => {
@@ -174,8 +178,12 @@ export default function DateTimeInput({
                   <div className="flex items-center justify-between mb-3">
                     <button
                       type="button"
+                      disabled={
+                        viewDate.getFullYear() === today.getFullYear() &&
+                        viewDate.getMonth() <= today.getMonth()
+                      }
                       onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))}
-                      className="p-1.5 rounded-lg hover:bg-[#e8a0a0]/20 text-[#8b5a2b] dark:text-[#d4a373]"
+                      className="p-1.5 rounded-lg hover:bg-[#e8a0a0]/20 text-[#8b5a2b] dark:text-[#d4a373] disabled:opacity-30 disabled:cursor-not-allowed"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -210,13 +218,17 @@ export default function DateTimeInput({
                         d.getMonth() === selectedDate.getMonth() &&
                         d.getFullYear() === selectedDate.getFullYear();
                       const isToday = d.toDateString() === new Date().toDateString();
+                      const isPast = d < today;
                       return (
                         <button
                           key={idx}
                           type="button"
+                          disabled={isPast}
                           onClick={() => selectDate(d)}
                           className={`text-xs py-1.5 rounded-lg transition ${
-                            isSelected
+                            isPast
+                              ? "text-gray-300 dark:text-gray-700 cursor-not-allowed"
+                              : isSelected
                               ? "bg-gradient-to-br from-[#e8a0a0] to-[#c97b7b] text-white font-semibold"
                               : isToday
                               ? "border border-[#e8a0a0]/60 text-[#c97b7b] dark:text-[#e8a0a0]"
@@ -236,8 +248,9 @@ export default function DateTimeInput({
                   <div className="flex items-center justify-between mb-3">
                     <button
                       type="button"
+                      disabled={yearBase <= today.getFullYear()}
                       onClick={() => setYearBase((y) => y - 1)}
-                      className="p-1.5 rounded-lg hover:bg-[#e8a0a0]/20 text-[#8b5a2b] dark:text-[#d4a373]"
+                      className="p-1.5 rounded-lg hover:bg-[#e8a0a0]/20 text-[#8b5a2b] dark:text-[#d4a373] disabled:opacity-30 disabled:cursor-not-allowed"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -257,23 +270,29 @@ export default function DateTimeInput({
                     </button>
                   </div>
                   <div className="grid grid-cols-3 gap-1">
-                    {MONTHS.map((mo, idx) => (
-                      <button
-                        key={mo}
-                        type="button"
-                        onClick={() => {
-                          setViewDate(new Date(yearBase, idx, 1));
-                          setCalView("days");
-                        }}
-                        className={`text-xs py-1.5 rounded-lg transition ${
-                          idx === viewDate.getMonth() && yearBase === viewDate.getFullYear()
-                            ? "bg-gradient-to-br from-[#e8a0a0] to-[#c97b7b] text-white font-semibold"
-                            : "text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/20"
-                        }`}
-                      >
-                        {mo.slice(0, 3)}
-                      </button>
-                    ))}
+                    {MONTHS.map((mo, idx) => {
+                      const disabled = yearBase === today.getFullYear() && idx < today.getMonth();
+                      return (
+                        <button
+                          key={mo}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => {
+                            setViewDate(new Date(yearBase, idx, 1));
+                            setCalView("days");
+                          }}
+                          className={`text-xs py-1.5 rounded-lg transition ${
+                            disabled
+                              ? "text-gray-300 dark:text-gray-700 cursor-not-allowed"
+                              : idx === viewDate.getMonth() && yearBase === viewDate.getFullYear()
+                              ? "bg-gradient-to-br from-[#e8a0a0] to-[#c97b7b] text-white font-semibold"
+                              : "text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/20"
+                          }`}
+                        >
+                          {mo.slice(0, 3)}
+                        </button>
+                      );
+                    })}
                   </div>
                 </>
               )}
@@ -283,8 +302,9 @@ export default function DateTimeInput({
                   <div className="flex items-center justify-between mb-3">
                     <button
                       type="button"
+                      disabled={years[0] <= today.getFullYear()}
                       onClick={() => setYearBase((y) => y - 12)}
-                      className="p-1.5 rounded-lg hover:bg-[#e8a0a0]/20 text-[#8b5a2b] dark:text-[#d4a373]"
+                      className="p-1.5 rounded-lg hover:bg-[#e8a0a0]/20 text-[#8b5a2b] dark:text-[#d4a373] disabled:opacity-30 disabled:cursor-not-allowed"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -300,24 +320,30 @@ export default function DateTimeInput({
                     </button>
                   </div>
                   <div className="grid grid-cols-3 gap-1">
-                    {years.map((yr) => (
-                      <button
-                        key={yr}
-                        type="button"
-                        onClick={() => {
-                          setYearBase(yr);
-                          setViewDate(new Date(yr, viewDate.getMonth(), 1));
-                          setCalView("months");
-                        }}
-                        className={`text-xs py-1.5 rounded-lg transition ${
-                          yr === viewDate.getFullYear()
-                            ? "bg-gradient-to-br from-[#e8a0a0] to-[#c97b7b] text-white font-semibold"
-                            : "text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/20"
-                        }`}
-                      >
-                        {yr}
-                      </button>
-                    ))}
+                    {years.map((yr) => {
+                      const disabled = yr < today.getFullYear();
+                      return (
+                        <button
+                          key={yr}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => {
+                            setYearBase(yr);
+                            setViewDate(new Date(yr, viewDate.getMonth(), 1));
+                            setCalView("months");
+                          }}
+                          className={`text-xs py-1.5 rounded-lg transition ${
+                            disabled
+                              ? "text-gray-300 dark:text-gray-700 cursor-not-allowed"
+                              : yr === viewDate.getFullYear()
+                              ? "bg-gradient-to-br from-[#e8a0a0] to-[#c97b7b] text-white font-semibold"
+                              : "text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/20"
+                          }`}
+                        >
+                          {yr}
+                        </button>
+                      );
+                    })}
                   </div>
                 </>
               )}
