@@ -12,6 +12,7 @@ export type CartItem = {
   portion: number | null;
   total: number;
   details: string;
+  modelPhoto?: string | null;
   photoPreview: string | null;
   type: "recup" | "livraison";
   date: string;

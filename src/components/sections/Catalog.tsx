@@ -108,6 +108,23 @@ export default function Catalog() {
   const [orderDetails, setOrderDetails] = useState("");
   const [orderPhoto, setOrderPhoto] = useState<string | null>(null);
   const [orderPhotoPreview, setOrderPhotoPreview] = useState<string | null>(null);
+
+  const uploadOrderPhoto = async (f: File) => {
+    setOrderPhotoPreview(URL.createObjectURL(f));
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const res = await fetch(`${API_URL}/upload/`, { method: "POST", body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        setOrderPhoto(data.filename);
+        return;
+      }
+    } catch {
+      // fall back to the file name below
+    }
+    setOrderPhoto(f.name);
+  };
   const [orderType, setOrderType] = useState<"recup" | "livraison">("recup");
   const [orderDate, setOrderDate] = useState("");
   const [orderTime, setOrderTime] = useState("");
@@ -204,8 +221,10 @@ export default function Catalog() {
       setOrderPortion(it.portion);
       setOrderQty(it.qty);
       setOrderDetails(it.details);
-      setOrderPhoto(it.photoPreview ? it.photo : null);
-      setOrderPhotoPreview(it.photoPreview);
+      setOrderPhoto(it.modelPhoto ?? null);
+      setOrderPhotoPreview(
+        it.modelPhoto ? mediaUrl(`/media/upload/${it.modelPhoto}`) : it.photoPreview
+      );
       setOrderType(it.type);
       setOrderDate(it.date);
       setOrderTime(it.time);
@@ -889,9 +908,9 @@ export default function Catalog() {
                         <textarea
                           value={orderDetails}
                           onChange={(e) => setOrderDetails(e.target.value)}
-                          rows={3}
+                          rows={5}
                           placeholder="Précisez vos souhaits..."
-                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b] resize-none"
+                          className="w-full min-h-[130px] px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b] resize-y"
                         />
                       </div>
                       <div>
@@ -910,10 +929,7 @@ export default function Catalog() {
                             e.preventDefault();
                             e.currentTarget.classList.remove("border-[#c97b7b]", "bg-[#e8a0a0]/10");
                             const f = e.dataTransfer.files?.[0];
-                            if (f) {
-                              setOrderPhoto(f.name);
-                              setOrderPhotoPreview(URL.createObjectURL(f));
-                            }
+                            if (f) uploadOrderPhoto(f);
                           }}
                           onClick={() => document.getElementById("orderPhotoInput")?.click()}
                           className="border-2 border-dashed border-[#e8a0a0]/40 rounded-2xl p-6 text-center cursor-pointer hover:border-[#c97b7b] transition group/preview"
@@ -925,10 +941,7 @@ export default function Catalog() {
                             className="hidden"
                             onChange={(e) => {
                               const f = e.target.files?.[0];
-                              if (f) {
-                                setOrderPhoto(f.name);
-                                setOrderPhotoPreview(URL.createObjectURL(f));
-                              }
+                              if (f) uploadOrderPhoto(f);
                             }}
                           />
                           {orderPhotoPreview ? (
@@ -1003,6 +1016,7 @@ export default function Catalog() {
                             portion: orderPortion,
                             total: orderPrix * (orderPortion || 1) * orderQty,
                             details: orderDetails,
+                            modelPhoto: orderPhoto,
                             photoPreview: orderPhotoPreview,
                             type: orderType,
                             date: orderDate,
@@ -1082,6 +1096,7 @@ export default function Catalog() {
                       portion: orderPortion,
                       total: orderPrix * (orderPortion || 1) * orderQty,
                       details: orderDetails,
+                      modelPhoto: orderPhoto,
                       photoPreview: orderPhotoPreview,
                       type: "recup",
                       date: orderDate,

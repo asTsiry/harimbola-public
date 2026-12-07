@@ -50,7 +50,7 @@ export default function InscriptionPage() {
         <form onSubmit={submit} className="glass rounded-2xl p-6 space-y-4">
           <div>
             <label className="block text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1">Nom d&apos;utilisateur</label>
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm" />
+            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm capitalize" />
           </div>
           <div>
             <label className="block text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1">Mot de passe</label>

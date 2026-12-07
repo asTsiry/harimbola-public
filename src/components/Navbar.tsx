@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Phone, Moon, Sun, ShoppingCart, Package, Settings, LogOut } from "lucide-react";
+import { Menu, X, Phone, Moon, Sun, ShoppingCart, Package, Settings, LogOut, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -28,6 +28,7 @@ export default function Navbar() {
   const [userMenu, setUserMenu] = useState(false);
   const [userName, setUserName] = useState<string | null>(null);
   const [userPhoto, setUserPhoto] = useState<string | null>(null);
+  const [logged, setLogged] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => {
       setMounted(true);
@@ -44,6 +45,17 @@ export default function Navbar() {
     }, 0);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        setLogged(Boolean(localStorage.getItem("harimbola_token")));
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pathname]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -130,7 +142,7 @@ export default function Navbar() {
                       {userName[0]?.toUpperCase()}
                     </span>
                   )}
-                  <span className="text-xs text-[#2a1d13] dark:text-[#f5e9d3] max-w-[90px] truncate">{userName}</span>
+                  <span className="text-xs text-[#2a1d13] dark:text-[#f5e9d3] max-w-[90px] truncate capitalize">{userName}</span>
                 </button>
                 <AnimatePresence>
                   {userMenu && (
@@ -146,23 +158,31 @@ export default function Navbar() {
                       <Link href="/commandes" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/15">
                         <Package className="w-4 h-4" /> Mes commandes
                       </Link>
-                      <Link href="/connexion" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/15">
-                        <LogOut className="w-4 h-4 rotate-180" /> Se connecter
-                      </Link>
-                      <Link href="/inscription" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/15">
-                        <Settings className="w-4 h-4" /> Créer un compte
-                      </Link>
-                      <button
-                        onClick={() => {
-                          setUserName(null);
-                          setUserMenu(false);
-                          localStorage.removeItem("harimbola_anon_user");
-                          localStorage.removeItem("harimbola_contact");
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-red-500 hover:bg-red-50"
-                      >
-                        <LogOut className="w-4 h-4" /> Déconnexion
-                      </button>
+                      {logged ? (
+                        <button
+                          onClick={() => {
+                            setUserMenu(false);
+                            try {
+                              localStorage.removeItem("harimbola_token");
+                            } catch {
+                              // ignore
+                            }
+                            setLogged(false);
+                          }}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-red-500 hover:bg-red-50"
+                        >
+                          <LogOut className="w-4 h-4" /> Déconnexion
+                        </button>
+                      ) : (
+                        <>
+                          <Link href="/connexion" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/15">
+                            <LogIn className="w-4 h-4" /> Se connecter
+                          </Link>
+                          <Link href="/inscription" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-[#2a1d13] dark:text-[#f5e9d3] hover:bg-[#e8a0a0]/15">
+                            <UserPlus className="w-4 h-4" /> Créer un compte
+                          </Link>
+                        </>
+                      )}
                     </motion.div>
                   )}
                 </AnimatePresence>

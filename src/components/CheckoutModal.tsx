@@ -21,6 +21,7 @@ export default function CheckoutModal() {
   const [done, setDone] = useState(false);
   const [orderType, setOrderType] = useState<"recup" | "livraison">("recup");
   const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
   const [searchAddr, setSearchAddr] = useState("");
   const [contact, setContact] = useState({ firstName: "", lastName: "", email: "", phone: "" });
   const [editContact, setEditContact] = useState(true);
@@ -194,7 +195,21 @@ export default function CheckoutModal() {
                       Annuler
                     </button>
                     <button
-                      onClick={() => setStep(2)}
+                      onClick={() => {
+                        setStep(2);
+                        // persist the delivery fee as soon as the place is confirmed
+                        if (commandeId != null) {
+                          fetch(`${API_URL}/commandes/${commandeId}`, {
+                            method: "PUT",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              adresse_livraison: searchAddr || undefined,
+                              frais_livraison: deliveryFee,
+                              prix_total: orderTotal + deliveryFee,
+                            }),
+                          }).catch(() => {});
+                        }
+                      }}
                       disabled={!location}
                       className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm disabled:opacity-50"
                     >
@@ -241,7 +256,7 @@ export default function CheckoutModal() {
                                     value={contact.firstName}
                                     onChange={(e) => setContact({ ...contact, firstName: e.target.value })}
                                     placeholder="Jean"
-                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b] capitalize"
                                   />
                                 </div>
                                 <div>
@@ -252,7 +267,7 @@ export default function CheckoutModal() {
                                     value={contact.lastName}
                                     onChange={(e) => setContact({ ...contact, lastName: e.target.value })}
                                     placeholder="Dupont"
-                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b] capitalize"
                                   />
                                 </div>
                               </div>
@@ -298,7 +313,7 @@ export default function CheckoutModal() {
                               >
                                 <Pencil className="w-4 h-4" />
                               </button>
-                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3] capitalize">
                                 {contact.firstName} {contact.lastName}
                               </div>
                               <div className="text-xs text-[#6b5a4a] dark:text-[#a89880] mt-1">
@@ -376,6 +391,12 @@ export default function CheckoutModal() {
                           <span>Veuillez remplir le prénom, le nom et le téléphone pour payer.</span>
                         </div>
                       )}
+                      {payError && (
+                        <div className="flex items-center justify-center gap-1.5 text-xs text-red-500 mt-2">
+                          <AlertCircle className="w-3.5 h-3.5" />
+                          <span>{payError}</span>
+                        </div>
+                      )}
                       <div className="flex justify-center mt-4">
                         <button
                           disabled={!contactValid}
@@ -405,13 +426,61 @@ export default function CheckoutModal() {
                               // ignore
                             }
                             setEditContact(false);
-                            const PAPI_ORIGIN = "https://payment-form.papi.mg";
-                            const paymentLink = "https://payment-form.papi.mg/demo/payments/mock";
-                            const paymentWindow = window.open(paymentLink, "payment-form-window", "width=500,height=700");
-                            if (!paymentWindow) return;
+                            setPayError("");
+
+                            const reference = trackingCode || `HRB-${commandeId ?? 0}-${Date.now()}`;
+                            const amount = orderTotal + (hasDelivery ? deliveryFee : 0);
+
+                            // Open the popup synchronously to keep the user gesture
+                            const paymentWindow = window.open(
+                              "about:blank",
+                              "payment-form-window",
+                              "width=500,height=700"
+                            );
+                            if (!paymentWindow) {
+                              setPayError("La fenêtre de paiement a été bloquée par le navigateur.");
+                              return;
+                            }
+
                             setPaying(true);
+                            let papi: { paymentLink?: string; form_origin?: string } | null = null;
+                            try {
+                              const res = await fetch(`${API_URL}/papi/payment-links`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  reference,
+                                  amount,
+                                  clientName: `${contact.firstName} ${contact.lastName}`.trim(),
+                                  description: `Commande ${reference}`,
+                                  commande_id: commandeId ?? undefined,
+                                  payerEmail: contact.email || undefined,
+                                  payerPhone: contact.phone || undefined,
+                                }),
+                              });
+                              const data = await res.json().catch(() => ({}));
+                              if (!res.ok || !data.paymentLink) {
+                                throw new Error(data.detail || "Paiement indisponible pour le moment.");
+                              }
+                              papi = data;
+                            } catch (err) {
+                              paymentWindow.close();
+                              setPaying(false);
+                              setPayError(err instanceof Error ? err.message : "Erreur de paiement.");
+                              return;
+                            }
+
+                            if (!papi?.paymentLink) {
+                              paymentWindow.close();
+                              setPaying(false);
+                              setPayError("Lien de paiement indisponible.");
+                              return;
+                            }
+                            const PAPI_ORIGIN = papi.form_origin || "https://payment-form.papi.mg";
+                            paymentWindow.location.href = papi.paymentLink;
+
                             let paymentSuccess = false;
-                            const handler = (event: MessageEvent) => {
+                            const handler = async (event: MessageEvent) => {
                               if (event.origin !== PAPI_ORIGIN) return;
                               if (event.source !== paymentWindow) return;
                               if (!event.data || event.data.type !== "PAYMENT_STATUS") return;
@@ -419,7 +488,29 @@ export default function CheckoutModal() {
                               paymentSuccess = true;
                               window.removeEventListener("message", handler);
                               clearInterval(checkClosed);
+
+                              // confirm the outcome server-side (the callback may not reach localhost)
+                              let paid = true;
+                              try {
+                                const check = await fetch(
+                                  `${API_URL}/papi/payment-links/${encodeURIComponent(reference)}`
+                                );
+                                if (check.ok) {
+                                  const status = await check.json();
+                                  paid =
+                                    status.paymentStatus === "SUCCESS" ||
+                                    status.linkStatus === "PAID" ||
+                                    status.paymentStatus == null;
+                                }
+                              } catch {
+                                // fall back to the popup signal
+                              }
+
                               setPaying(false);
+                              if (!paid) {
+                                setPayError("Le paiement n'a pas été confirmé. Veuillez réessayer.");
+                                return;
+                              }
                               if (commandeId != null) {
                                 fetch(`${API_URL}/commandes/${commandeId}`, {
                                   method: "PUT",
@@ -427,7 +518,8 @@ export default function CheckoutModal() {
                                   body: JSON.stringify({
                                     etat: "Confirmé",
                                     adresse_livraison: searchAddr || undefined,
-                                    prix_total: orderTotal + (hasDelivery ? deliveryFee : 0),
+                                    frais_livraison: hasDelivery ? deliveryFee : 0,
+                                    prix_total: amount,
                                     user_id: (() => {
                                       try {
                                         const raw = localStorage.getItem("harimbola_anon_user");
