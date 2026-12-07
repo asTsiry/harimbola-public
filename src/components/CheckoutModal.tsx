@@ -357,10 +357,10 @@ export default function CheckoutModal() {
                                 type="number"
                                 min={minPay}
                                 max={totalToPay}
-                                value={pay}
+                                value={payAmount}
                                 onChange={(e) => {
                                   const v = Number(e.target.value);
-                                  setPayAmount(Number.isNaN(v) ? minPay : v);
+                                  setPayAmount(Number.isNaN(v) ? 0 : v);
                                 }}
                                 onBlur={(e) => {
                                   const v = Number(e.target.value);
