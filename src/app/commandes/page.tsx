@@ -17,9 +17,9 @@ const STEPS = [
 ];
 
 function stepIndex(etat: string) {
-  if (etat === "Livré") return 2;
-  if (etat === "Confirmé") return 1;
-  // "Non confirmé" and "Partiellement payé" still have a remaining payment
+  if (etat === "Livré et payé" || etat === "Avis") return 2;
+  if (etat === "Confirmé" || etat === "À livrer") return 1;
+  // "Non confirmé" still has a remaining payment
   return 0;
 }
 
