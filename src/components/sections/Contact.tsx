@@ -2,17 +2,56 @@
 
 import { motion } from "framer-motion";
 import { Mail, MapPin, Phone, Calendar, Send, CheckCircle2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { mediaUrl } from "@/lib/mockData";
 import dynamic from "next/dynamic";
 import PhoneInput from "@/components/PhoneInput";
 import { API_URL } from "@/lib/api";
+import { getOrCreateAnonUser } from "@/lib/identity";
 const DateTimeInput = dynamic(() => import("@/components/DateTimeInput"), { ssr: false });
 
 export default function Contact() {
   const [sent, setSent] = useState(false);
   const [phone, setPhone] = useState("");
+  const [msgName, setMsgName] = useState("");
+  const [msgAddress, setMsgAddress] = useState("");
+  const [msgText, setMsgText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+
+  const submitMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!msgName.trim() || !msgText.trim()) return;
+    setSending(true);
+    setSendError("");
+    try {
+      let userId: number | null = null;
+      try {
+        const anon = await getOrCreateAnonUser(API_URL);
+        userId = anon?.id || null;
+      } catch {
+        // ignore
+      }
+      const res = await fetch(`${API_URL}/messages/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: msgName.trim(),
+          contact: phone || null,
+          adresse: msgAddress || null,
+          message: msgText.trim(),
+          user_id: userId,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      setSent(true);
+    } catch {
+      setSendError("Impossible d'envoyer le message. Veuillez réessayer.");
+    } finally {
+      setSending(false);
+    }
+  };
   const [rdvDate, setRdvDate] = useState("");
   const [rdvTime, setRdvTime] = useState("");
   const [rdvName, setRdvName] = useState("");
@@ -20,6 +59,29 @@ export default function Contact() {
   const [rdvSent, setRdvSent] = useState(false);
   const [rdvSaving, setRdvSaving] = useState(false);
   const [rdvError, setRdvError] = useState("");
+
+  // prefill the message form for the current visitor / logged-in user
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      try {
+        const anon = await getOrCreateAnonUser(API_URL);
+        if (!anon?.id) return;
+        const res = await fetch(`${API_URL}/users/${anon.id}`);
+        if (!res.ok) return;
+        const u = await res.json();
+        const displayName = u.name && !/^Visiteur\d+$/.test(u.name) ? u.name : "";
+        setMsgName((prev) => prev || displayName);
+        setPhone((prev) => prev || u.contact || "");
+        setMsgAddress((prev) => prev || u.adresse || "");
+        setRdvName((prev) => prev || displayName);
+        setRdvPhone((prev) => prev || u.contact || "");
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+
 
   const submitRdv = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,13 +151,7 @@ export default function Contact() {
                 </p>
               </div>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setSent(true);
-                }}
-                className="space-y-4"
-              >
+              <form onSubmit={submitMessage} className="space-y-4">
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1">
@@ -103,8 +159,10 @@ export default function Contact() {
                     </label>
                     <input
                       required
+                      value={msgName}
+                      onChange={(e) => setMsgName(e.target.value)}
                       placeholder="Votre nom"
-                      className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#1a120b]/5 border border-[#d4a373]/20 text-[#2a1d13] dark:text-[#f5e9d3] placeholder:text-[#6b5a4a] dark:placeholder:text-[#a89880]/60 focus:outline-none focus:border-[#d4a373]"
+                      className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#1a120b]/5 border border-[#d4a373]/20 text-[#2a1d13] dark:text-[#f5e9d3] placeholder:text-[#6b5a4a] dark:placeholder:text-[#a89880]/60 focus:outline-none focus:border-[#d4a373] capitalize"
                     />
                   </div>
                   <div>
@@ -119,6 +177,8 @@ export default function Contact() {
                     Adresse
                   </label>
                   <input
+                    value={msgAddress}
+                    onChange={(e) => setMsgAddress(e.target.value)}
                     placeholder="Adresse"
                     className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#1a120b]/5 border border-[#d4a373]/20 text-[#2a1d13] dark:text-[#f5e9d3] placeholder:text-[#6b5a4a] dark:placeholder:text-[#a89880]/60 focus:outline-none focus:border-[#d4a373]"
                   />
@@ -130,15 +190,19 @@ export default function Contact() {
                   <textarea
                     required
                     rows={5}
+                    value={msgText}
+                    onChange={(e) => setMsgText(e.target.value)}
                     placeholder="Votre message"
-                    className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#1a120b]/5 border border-[#d4a373]/20 text-[#2a1d13] dark:text-[#f5e9d3] placeholder:text-[#6b5a4a] dark:placeholder:text-[#a89880]/60 focus:outline-none focus:border-[#d4a373] resize-none"
+                    className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#1a120b]/5 border border-[#d4a373]/20 text-[#2a1d13] dark:text-[#f5e9d3] placeholder:text-[#6b5a4a] dark:placeholder:text-[#a89880]/60 focus:outline-none focus:border-[#d4a373] resize-y"
                   />
                 </div>
+                {sendError && <p className="text-xs text-red-500">{sendError}</p>}
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#d4a373] to-[#8b5a2b] text-[#1a120b] font-semibold hover:shadow-[0_0_24px_rgba(212,163,115,0.5)] transition"
+                  disabled={sending || !msgName.trim() || !msgText.trim()}
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#d4a373] to-[#8b5a2b] text-[#1a120b] font-semibold hover:shadow-[0_0_24px_rgba(212,163,115,0.5)] transition disabled:opacity-50"
                 >
-                  <Send className="w-4 h-4" /> Envoyer
+                  <Send className="w-4 h-4" /> {sending ? "Envoi..." : "Envoyer"}
                 </button>
               </form>
             )}
