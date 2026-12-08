@@ -33,6 +33,11 @@ export default function Dropdown({
 
   useEffect(() => {
     if (!open) return;
+    const onScroll = (e: Event) => {
+      // scrolling inside the dropdown itself must not close it
+      if (popupRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
     const close = () => setOpen(false);
     const onClick = (e: MouseEvent) => {
       const target = e.target as Node;
@@ -40,11 +45,11 @@ export default function Dropdown({
       if (popupRef.current?.contains(target)) return;
       setOpen(false);
     };
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", close);
     document.addEventListener("mousedown", onClick);
     return () => {
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", close);
       document.removeEventListener("mousedown", onClick);
     };

@@ -47,6 +47,7 @@ export default function DateTimeInput({
   const [calView, setCalView] = useState<"days" | "months" | "years">("days");
   const [yearBase, setYearBase] = useState(() => (date ? new Date(date + "T00:00:00").getFullYear() : new Date().getFullYear()));
   const [mode, setMode] = useState<"hour" | "minute">("hour");
+  const [hoverAngle, setHoverAngle] = useState<number | null>(null);
   const [ampm, setAmpm] = useState<"AM" | "PM">(() => {
     const h = time ? parseInt(time.split(":")[0]) : 12;
     return h >= 12 ? "PM" : "AM";
@@ -419,6 +420,15 @@ export default function DateTimeInput({
               </div>
               <div className="relative w-48 h-48">
                 <div className="absolute inset-0 rounded-full border border-[#e8a0a0]/30 bg-[#f0e0d4]/40 dark:bg-[#050302]/60" />
+                <AnimatePresence mode="wait">
+                <motion.div
+                  key={mode}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="absolute inset-0"
+                >
                 {(mode === "hour" ? hourNumbers : minuteNumbers).map((num, idx, arr) => {
                   const angle = (idx / arr.length) * 2 * Math.PI - Math.PI / 2;
                   const x = center + radius * Math.cos(angle);
@@ -431,6 +441,8 @@ export default function DateTimeInput({
                     <button
                       key={num}
                       type="button"
+                      onMouseEnter={() => setHoverAngle(angle)}
+                      onMouseLeave={() => setHoverAngle(null)}
                       onClick={() =>
                         mode === "hour" ? selectHour(num) : selectMinute(num)
                       }
@@ -445,6 +457,35 @@ export default function DateTimeInput({
                     </button>
                   );
                 })}
+                {(() => {
+                  const nums = mode === "hour" ? hourNumbers : minuteNumbers;
+                  const selectedValue =
+                    mode === "hour"
+                      ? hourNumbers.indexOf(h % 12 === 0 ? 12 : h % 12)
+                      : minuteNumbers.indexOf(Math.floor(m / 5) * 5);
+                  const selectedAngle =
+                    (Math.max(0, selectedValue) / nums.length) * 2 * Math.PI - Math.PI / 2;
+                  const angle = hoverAngle ?? selectedAngle;
+                  const length = mode === "hour" ? 46 : 64;
+                  return (
+                    <div
+                      className="absolute left-1/2 top-1/2 pointer-events-none transition-transform duration-150 ease-out"
+                      style={{ transform: `rotate(${angle}rad)` }}
+                    >
+                      <div
+                        className="bg-[#c97b7b] rounded-full"
+                        style={{
+                          width: mode === "hour" ? 4 : 3,
+                          height: length,
+                          marginLeft: mode === "hour" ? -2 : -1.5,
+                          marginTop: -length,
+                        }}
+                      />
+                    </div>
+                  );
+                })()}
+                </motion.div>
+                </AnimatePresence>
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                   <div className="w-2 h-2 rounded-full bg-[#c97b7b]" />
                 </div>
