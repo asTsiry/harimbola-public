@@ -1,9 +1,11 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useState } from "react";
 import { Award, Heart, Sparkles, Truck } from "lucide-react";
 import Image from "next/image";
 import { mediaUrl } from "@/lib/mockData";
+import { API_URL } from "@/lib/api";
 
 const features = [
   {
@@ -28,7 +30,54 @@ const features = [
   },
 ];
 
+const DEFAULT_ABOUT_IMAGES = [
+  "/media/img/2.png",
+  "/media/img/1.png",
+  "/media/img/1r.png",
+  "/media/img/backWelcome.png",
+];
+
+const resolveImage = (value: string) =>
+  value.startsWith("/") ? value : `/media/upload/${value}`;
+
 export default function About() {
+  const [imageIndex, setImageIndex] = useState(0);
+  const [images, setImages] = useState<string[]>(DEFAULT_ABOUT_IMAGES);
+  const [intervalSec, setIntervalSec] = useState(10);
+
+  useEffect(() => {
+    const loadImages = () => {
+      fetch(`${API_URL}/config/slideshow_interval`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const v = Number(d?.value);
+          if (!Number.isNaN(v) && v > 0) setIntervalSec(v);
+        })
+        .catch(() => {});
+      fetch(`${API_URL}/config/about_images`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const value = data?.value;
+          if (Array.isArray(value) && value.length > 0) {
+            setImages(value.map((v: string) => resolveImage(v)));
+            setImageIndex(0);
+          }
+        })
+        .catch(() => {});
+    };
+    loadImages();
+    window.addEventListener("harimbola:realtime", loadImages);
+    return () => window.removeEventListener("harimbola:realtime", loadImages);
+  }, []);
+
+  useEffect(() => {
+    if (images.length <= 1) return;
+    const timer = setInterval(() => {
+      setImageIndex((i) => (i + 1) % images.length);
+    }, Math.max(1, intervalSec) * 1000);
+    return () => clearInterval(timer);
+  }, [images, intervalSec]);
+
   return (
     <section id="apropos" className="relative py-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
       <div className="absolute inset-0 -z-10">
@@ -44,14 +93,42 @@ export default function About() {
           className="relative"
         >
           <div className="relative aspect-[4/5] rounded-3xl overflow-hidden glass">
-            <Image
-              src={mediaUrl("/media/img/2.png")}
-              alt="Hari'mbola atelier"
-              fill
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#2a1d13]/40 dark:from-[#000000]/70 to-transparent" />
+            <AnimatePresence mode="sync">
+              <motion.div
+                key={images[imageIndex]}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 1 }}
+                className="absolute inset-0"
+              >
+                <Image
+                  src={mediaUrl(images[imageIndex])}
+                  alt="Hari'mbola atelier"
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  className="object-cover"
+                />
+              </motion.div>
+            </AnimatePresence>
+            <div className="absolute inset-0 bg-gradient-to-t from-[#2a1d13]/40 dark:from-[#000000]/70 to-transparent pointer-events-none" />
+
+            <div className="absolute bottom-4 left-4 flex items-center gap-1.5">
+              {images.map((img, i) => (
+                <button
+                  key={`${img}-${i}`}
+                  onClick={() => setImageIndex(i)}
+                  aria-label={`Image ${i + 1}`}
+                  className={`h-1.5 rounded-full transition-all ${
+                    i === imageIndex ? "w-6 bg-white" : "w-1.5 bg-white/50 hover:bg-white/80"
+                  }`}
+                />
+              ))}
+            </div>
+
+            <div className="absolute top-4 left-4 glass rounded-full px-3 py-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[#8b5a2b] dark:text-[#d4a373]">
+              <Sparkles className="w-3.5 h-3.5" /> Fait main
+            </div>
           </div>
           <motion.div
             initial={{ opacity: 0, y: 20 }}

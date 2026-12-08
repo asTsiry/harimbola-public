@@ -1,27 +1,84 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useState } from "react";
 import { ArrowRight, Sparkles, Star } from "lucide-react";
 import Image from "next/image";
 import { mediaUrl } from "@/lib/mockData";
+import { API_URL } from "@/lib/api";
 
 export default function Hero() {
+  const [heroImages, setHeroImages] = useState<string[]>(["/media/gen/hero.jpg"]);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [intervalSec, setIntervalSec] = useState(10);
+  const heroImage = heroImages[heroIndex] || "/media/gen/hero.jpg";
+
+  const loadHero = () => {
+    const resolve = (v: string) => (v.startsWith("/") ? v : `/media/upload/${v}`);
+    fetch(`${API_URL}/config/slideshow_interval`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const v = Number(d?.value);
+        if (!Number.isNaN(v) && v > 0) setIntervalSec(v);
+      })
+      .catch(() => {});
+    fetch(`${API_URL}/config/hero_images`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(async (data) => {
+        const value = data?.value;
+        if (Array.isArray(value) && value.length > 0) {
+          setHeroImages(value.map((v: string) => resolve(v)));
+          return;
+        }
+        const legacy = await fetch(`${API_URL}/config/hero_image`).then((r) =>
+          r.ok ? r.json() : null
+        );
+        if (legacy?.value) setHeroImages([resolve(legacy.value)]);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadHero();
+    window.addEventListener("harimbola:realtime", loadHero);
+    return () => window.removeEventListener("harimbola:realtime", loadHero);
+  }, []);
+
+  useEffect(() => {
+    if (heroImages.length <= 1) return;
+    const timer = setInterval(() => {
+      setHeroIndex((i) => (i + 1) % heroImages.length);
+    }, Math.max(1, intervalSec) * 1000);
+    return () => clearInterval(timer);
+  }, [heroImages, intervalSec]);
+
   return (
     <section
       id="accueil"
       className="relative min-h-[92vh] flex items-center overflow-hidden"
     >
       <div className="absolute inset-0">
-        <Image
-          src={mediaUrl("/media/gen/hero.jpg")}
-          alt="Gâteau signature Hari'mbola"
-          fill
-          sizes="100vw"
-          loading="eager"
-          fetchPriority="high"
-          className="object-cover"
-          priority
-        />
+        <AnimatePresence mode="sync">
+          <motion.div
+            key={heroImage}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1 }}
+            className="absolute inset-0"
+          >
+            <Image
+              src={mediaUrl(heroImage)}
+              alt="Gâteau signature Hari'mbola"
+              fill
+              sizes="100vw"
+              loading="eager"
+              fetchPriority="high"
+              className="object-cover"
+              priority
+            />
+          </motion.div>
+        </AnimatePresence>
         <div className="absolute inset-0 bg-gradient-to-r from-[#f0e0d4] dark:from-[#0a0604] via-[#f0e0d4]/85 dark:via-[#0a0604]/85 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#f0e0d4] dark:from-[#0a0604] via-transparent to-transparent" />
       </div>
@@ -121,13 +178,24 @@ export default function Hero() {
         >
           <div className="relative w-full aspect-[4/5] max-w-sm ml-auto">
             <div className="absolute inset-0 rounded-[2.5rem] bg-gradient-to-br from-[#e8a0a0]/40 to-[#d4a373]/40 blur-2xl" />
-            <Image
-              src={mediaUrl("/media/gen/hero.jpg")}
-              alt="Gâteau signature"
-              fill
-              sizes="(max-width: 1024px) 100vw, 40vw"
-              className="object-cover rounded-[2.5rem] shadow-2xl"
-            />
+            <AnimatePresence mode="sync">
+              <motion.div
+                key={`side-${heroImage}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 1 }}
+                className="absolute inset-0"
+              >
+                <Image
+                  src={mediaUrl(heroImage)}
+                  alt="Gâteau signature"
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 40vw"
+                  className="object-cover rounded-[2.5rem] shadow-2xl"
+                />
+              </motion.div>
+            </AnimatePresence>
             <motion.div
               animate={{ y: [0, -10, 0] }}
               transition={{ duration: 4, repeat: Infinity }}
