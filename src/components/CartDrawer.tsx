@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Trash2, AlertCircle } from "lucide-react";
+import { X, Trash2, AlertCircle, Package } from "lucide-react";
+import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { useCart } from "@/components/CartProvider";
@@ -242,6 +243,15 @@ export default function CartDrawer() {
                 </button>
               </div>
             )}
+            <div className="p-4 border-t border-[#e8a0a0]/20">
+              <Link
+                href="/commandes"
+                onClick={() => setOpen(false)}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-full glass text-[#8b5a2b] dark:text-[#d4a373] font-semibold text-sm hover:bg-white dark:hover:bg-[#1a120b]/10 transition"
+              >
+                <Package className="w-4 h-4" /> Mes commandes
+              </Link>
+            </div>
           </motion.div>
         </motion.div>
       )}
