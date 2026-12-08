@@ -101,7 +101,7 @@ export default function Catalog() {
   const [orderOpen, setOrderOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  useScrollLock(Boolean(selectedId) || orderOpen || confirmDiscard);
+  useScrollLock(Boolean(selectedId) || orderOpen || orderCake != null || confirmDiscard);
   const [orderModel, setOrderModel] = useState<string>("");
   const [orderPrix, setOrderPrix] = useState<number>(4000);
 

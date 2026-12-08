@@ -34,6 +34,11 @@ function stepIndex(etat: string) {
   }
 }
 
+function LockBody() {
+  useScrollLock(true);
+  return null;
+}
+
 function paymentState(prixTotal: number, avance?: number | null) {
   const total = Number(prixTotal || 0);
   const paid = Number(avance || 0);
@@ -412,6 +417,8 @@ export default function CommandesPage() {
 
       <AnimatePresence>
         {detail && (
+          <>
+          <LockBody />
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -422,7 +429,7 @@ export default function CommandesPage() {
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
-              className="relative w-full max-w-3xl h-[86vh] rounded-3xl bg-white dark:bg-[#0a0604] p-6 flex flex-col overflow-hidden"
+              className="relative w-full max-w-3xl h-[90vh] rounded-3xl bg-white dark:bg-[#0a0604] p-5 sm:p-6 flex flex-col overflow-hidden"
             >
               <button
                 onClick={() => setDetail(null)}
@@ -430,7 +437,7 @@ export default function CommandesPage() {
               >
                 <X className="w-5 h-5" />
               </button>
-              <h3 className="font-display text-xl font-bold text-[#2a1d13] dark:text-[#f5e9d3]">
+              <h3 className="font-display text-xl font-bold text-[#2a1d13] dark:text-[#f5e9d3] shrink-0">
                 Commande {detail.tracking_code || `#${detail.id}`}
               </h3>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[#6b5a4a] dark:text-[#a89880]">
@@ -475,7 +482,7 @@ export default function CommandesPage() {
                       ))}
                     </div>
 
-                    <div className="flex-1 min-h-0 overflow-y-auto pt-4 pr-1">
+                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pt-4 pr-1">
                       {orderTab === "details" && (
                         <div className="space-y-4">
                           <div>
@@ -759,6 +766,7 @@ export default function CommandesPage() {
               })()}
             </motion.div>
           </motion.div>
+          </>
         )}
       </AnimatePresence>
 
