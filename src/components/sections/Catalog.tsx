@@ -104,6 +104,9 @@ export default function Catalog() {
   const [orderPrix, setOrderPrix] = useState<number>(4000);
 
   const [orderPortion, setOrderPortion] = useState<number | null>(null);
+  const [portionCustom, setPortionCustom] = useState(false);
+  const [customPortion, setCustomPortion] = useState<number>(6);
+  const effectivePortion = portionCustom ? customPortion : orderPortion;
   const [orderQty, setOrderQty] = useState(1);
   const [orderDetails, setOrderDetails] = useState("");
   const [orderPhoto, setOrderPhoto] = useState<string | null>(null);
@@ -196,6 +199,7 @@ export default function Catalog() {
       setOrderModel(detail?.model || "Model Simple");
       setOrderPrix(4000);
       setOrderPortion(null);
+      setPortionCustom(false);
       setOrderQty(1);
       setOrderDetails("");
       setOrderPhoto(null);
@@ -219,6 +223,7 @@ export default function Catalog() {
       setOrderModel(it.titre);
       setOrderPrix(it.prix);
       setOrderPortion(it.portion);
+      setPortionCustom(false);
       setOrderQty(it.qty);
       setOrderDetails(it.details);
       setOrderPhoto(it.modelPhoto ?? null);
@@ -389,6 +394,7 @@ export default function Catalog() {
                       setOrderModel(cake.titre);
                       setOrderPrix(cake.prixPortion);
                       setOrderPortion(cake.portions[0] ?? null);
+                      setPortionCustom(false);
                       setOrderQty(1);
                       setOrderDetails("");
                       setOrderPhoto(null);
@@ -561,6 +567,7 @@ export default function Catalog() {
                         setOrderModel(selected.titre);
                         setOrderPrix(selected.prixPortion);
                         setOrderPortion(selected.portions[0] ?? null);
+                        setPortionCustom(false);
                         setOrderQty(1);
                         setOrderDetails("");
                         setOrderPhoto(null);
@@ -882,12 +889,36 @@ export default function Catalog() {
                         label="Portion"
                         required
                         placeholder="Choisir une portion"
-                        value={orderPortion}
-                        onChange={(v) => setOrderPortion(Number(v))}
-                        options={(cake?.portions?.length ? cake.portions : allPortions.map((p) => p.nb))
-                          .filter((p: any) => p >= 4)
-                          .map((p: any) => ({ value: p, label: `${p} personnes` }))}
+                        value={portionCustom ? "custom" : orderPortion}
+                        onChange={(v) => {
+                          if (v === "custom") {
+                            setPortionCustom(true);
+                          } else {
+                            setPortionCustom(false);
+                            setOrderPortion(Number(v));
+                          }
+                        }}
+                        options={[
+                          ...(cake?.portions?.length ? cake.portions : allPortions.map((p) => p.nb))
+                            .filter((p: any) => p >= 4)
+                            .map((p: any) => ({ value: p, label: `${p} personnes` })),
+                          { value: "custom", label: "Personnalisé" },
+                        ]}
                       />
+                      {portionCustom && (
+                        <div>
+                          <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
+                            Nombre de personnes <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={customPortion}
+                            onChange={(e) => setCustomPortion(Math.max(1, Number(e.target.value)))}
+                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#050302] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] focus:outline-none focus:border-[#c97b7b]"
+                          />
+                        </div>
+                      )}
                       <div>
                         <label className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-1 block">
                           Quantité <span className="text-red-500">*</span>
@@ -1000,11 +1031,11 @@ export default function Catalog() {
                       <div className="text-sm text-[#2a1d13] dark:text-[#f5e9d3] pt-2 border-t border-[#e8a0a0]/20 md:col-span-2">
                         Total estimé:{" "}
                         <span className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">
-                          {formatAriary(orderPrix * (orderPortion || 1) * orderQty)}
+                          {formatAriary(orderPrix * (effectivePortion || 1) * orderQty)}
                         </span>
                       </div>
                       <button
-                        disabled={!orderPortion || !orderQty}
+                        disabled={!effectivePortion || !orderQty}
                         onClick={() => {
                           const item: CartItem = {
                             id: Date.now(),
@@ -1013,8 +1044,8 @@ export default function Catalog() {
                             photo: cake?.photos?.[0] ?? "montagne.jpg",
                             prix: orderPrix,
                             qty: orderQty,
-                            portion: orderPortion,
-                            total: orderPrix * (orderPortion || 1) * orderQty,
+                            portion: effectivePortion,
+                            total: orderPrix * (effectivePortion || 1) * orderQty,
                             details: orderDetails,
                             modelPhoto: orderPhoto,
                             photoPreview: orderPhotoPreview,
@@ -1093,8 +1124,8 @@ export default function Catalog() {
                       photo: cake?.photos?.[0] ?? "montagne.jpg",
                       prix: orderPrix,
                       qty: orderQty,
-                      portion: orderPortion,
-                      total: orderPrix * (orderPortion || 1) * orderQty,
+                      portion: effectivePortion,
+                      total: orderPrix * (effectivePortion || 1) * orderQty,
                       details: orderDetails,
                       modelPhoto: orderPhoto,
                       photoPreview: orderPhotoPreview,
