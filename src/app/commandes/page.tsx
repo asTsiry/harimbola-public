@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, CreditCard, PackageCheck, Star, ChevronRight, BadgeCheck, Truck } from "lucide-react";
+import { X, CreditCard, PackageCheck, Star, StarHalf, ChevronRight, BadgeCheck, Truck } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { API_URL } from "@/lib/api";
@@ -47,6 +47,8 @@ export default function CommandesPage() {
   const [review, setReview] = useState<{ catalogueId: number; titre: string; commandeId: number } | null>(null);
   const [reviewOptions, setReviewOptions] = useState<{ catalogueId: number; titre: string }[]>([]);
   const [reviewText, setReviewText] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [reviewSaving, setReviewSaving] = useState(false);
   const [reviewDone, setReviewDone] = useState(false);
 
@@ -55,12 +57,28 @@ export default function CommandesPage() {
     setReviewSaving(true);
     try {
       let userId: number | null = null;
+      let userName = "Client";
       try {
         const raw = localStorage.getItem("harimbola_anon_user");
-        if (raw) userId = JSON.parse(raw).id || null;
+        if (raw) {
+          const u = JSON.parse(raw);
+          userId = u.id || null;
+          userName = u.name || "Client";
+        }
       } catch {
         // ignore
       }
+      // the order review becomes the client's testimonial
+      await fetch(`${API_URL}/testimonials/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: userName,
+          text: reviewText.trim(),
+          rating: reviewRating,
+          published: false,
+        }),
+      });
       await fetch(`${API_URL}/commentaires/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -233,6 +251,7 @@ export default function CommandesPage() {
                         setReviewOptions(opts);
                         setReview({ ...opts[0], commandeId: o.id });
                         setReviewText("");
+                        setReviewRating(5);
                         setReviewDone(false);
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white text-xs font-semibold hover:shadow transition"
@@ -480,6 +499,46 @@ export default function CommandesPage() {
                       </div>
                     </div>
                   )}
+                  <div
+                    className="mt-4 flex items-center gap-1"
+                    onMouseLeave={() => setHoverRating(null)}
+                  >
+                    {[1, 2, 3, 4, 5].map((n) => {
+                      const value = hoverRating ?? reviewRating;
+                      const full = value >= n;
+                      const half = !full && value >= n - 0.5;
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          onMouseMove={(e) => {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const left = e.clientX - rect.left < rect.width / 2;
+                            setHoverRating(left ? n - 0.5 : n);
+                          }}
+                          onClick={(e) => {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const left = e.clientX - rect.left < rect.width / 2;
+                            setReviewRating(left ? n - 0.5 : n);
+                          }}
+                          className="relative p-0.5 hover:scale-110 transition"
+                          title={`${n} étoile(s)`}
+                        >
+                          <Star
+                            className={`w-6 h-6 ${
+                              full ? "fill-[#d4a373] text-[#d4a373]" : "text-[#d4a373]/30"
+                            }`}
+                          />
+                          {half && (
+                            <StarHalf className="absolute inset-0.5 w-6 h-6 fill-[#d4a373] text-[#d4a373]" />
+                          )}
+                        </button>
+                      );
+                    })}
+                    <span className="ml-1 text-sm font-semibold text-[#8b5a2b]">
+                      {(hoverRating ?? reviewRating).toFixed(1)}
+                    </span>
+                  </div>
                   <textarea
                     value={reviewText}
                     onChange={(e) => setReviewText(e.target.value)}
