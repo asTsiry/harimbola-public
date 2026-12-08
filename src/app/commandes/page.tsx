@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, CreditCard, PackageCheck, Star, StarHalf, ChevronRight, BadgeCheck, Truck } from "lucide-react";
+import { X, CreditCard, PackageCheck, Star, StarHalf, ChevronRight, BadgeCheck, Truck, Ban } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { API_URL } from "@/lib/api";
@@ -56,6 +56,8 @@ export default function CommandesPage() {
   const [payError, setPayError] = useState("");
   const [orderTab, setOrderTab] = useState<"articles" | "details" | "paiements">("details");
   const [payTarget, setPayTarget] = useState<any | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<any | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const refreshOrder = async (id: number) => {
     try {
@@ -66,6 +68,24 @@ export default function CommandesPage() {
       setOrders((prev) => prev.map((o: any) => (o.id === id ? fresh : o)));
     } catch {
       // ignore
+    }
+  };
+
+  const cancelOrder = async () => {
+    if (!cancelTarget) return;
+    setCancelling(true);
+    try {
+      const res = await fetch(`${API_URL}/commandes/${cancelTarget.id}/cancel`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        const fresh = await res.json();
+        setOrders((prev) => prev.map((o: any) => (o.id === fresh.id ? fresh : o)));
+        setDetail((prev: any) => (prev && prev.id === fresh.id ? fresh : prev));
+      }
+    } finally {
+      setCancelling(false);
+      setCancelTarget(null);
     }
   };
 
@@ -335,7 +355,17 @@ export default function CommandesPage() {
                   <span className="font-semibold">{formatAriary(o.prix_total)}</span>
                 </div>
                 <div className="mt-3 flex items-center justify-end gap-2">
-                {Math.max(0, (o.prix_total || 0) - (o.avance_payer || 0)) > 0 && (
+                {["Non confirmé", "Confirmé"].includes(o.etat) && (
+                  <button
+                    type="button"
+                    onClick={() => setCancelTarget(o)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-500 text-white text-xs font-semibold hover:bg-red-600 transition"
+                  >
+                    <Ban className="w-3.5 h-3.5" /> Annuler la commande
+                  </button>
+                )}
+                {Math.max(0, (o.prix_total || 0) - (o.avance_payer || 0)) > 0 &&
+                  o.etat !== "Annulé" && (
                   <button
                     type="button"
                     onClick={() => {
@@ -842,6 +872,58 @@ export default function CommandesPage() {
                   </button>
                 </>
               )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {cancelTarget && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-[#0a0604] p-6 text-center"
+            >
+              <div className="w-12 h-12 mx-auto rounded-full bg-red-50 text-red-500 flex items-center justify-center">
+                <X className="w-6 h-6" />
+              </div>
+              <h3 className="mt-3 font-display text-lg font-bold text-[#2a1d13] dark:text-[#f5e9d3]">
+                Annuler la commande ?
+              </h3>
+              <p className="mt-1 text-sm text-[#6b5a4a] dark:text-[#a89880]">
+                Commande {cancelTarget.tracking_code || `#${cancelTarget.id}`} — l&apos;état passera à
+                « Annulé ».
+              </p>
+              <p className="mt-2 text-xs text-red-500">
+                {(cancelTarget.avance_payer || 0) > 0
+                  ? `${formatAriary(cancelTarget.avance_payer)} déjà payés ne seront pas remboursés.`
+                  : "Aucun remboursement ne sera effectué."}
+              </p>
+              <p className="mt-1 text-[11px] text-[#6b5a4a] dark:text-[#a89880]">
+                Cette action est irréversible.
+              </p>
+              <div className="mt-5 flex gap-2">
+                <button
+                  onClick={() => setCancelTarget(null)}
+                  className="flex-1 py-2.5 rounded-full glass text-[#6b5a4a] dark:text-[#a89880] font-semibold text-sm"
+                >
+                  Garder
+                </button>
+                <button
+                  onClick={cancelOrder}
+                  disabled={cancelling}
+                  className="flex-1 py-2.5 rounded-full bg-red-500 text-white font-semibold text-sm disabled:opacity-50"
+                >
+                  {cancelling ? "Annulation..." : "Annuler la commande"}
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}
