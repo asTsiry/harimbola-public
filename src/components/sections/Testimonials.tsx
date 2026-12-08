@@ -17,14 +17,19 @@ export default function Testimonials() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${API_URL}/testimonials/`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then((data) => {
-        if (!cancelled) setTestimonials(data || []);
-      })
-      .catch(() => {});
+    const load = () => {
+      fetch(`${API_URL}/testimonials/`)
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data) => {
+          if (!cancelled) setTestimonials(data || []);
+        })
+        .catch(() => {});
+    };
+    load();
+    window.addEventListener("harimbola:realtime", load);
     return () => {
       cancelled = true;
+      window.removeEventListener("harimbola:realtime", load);
     };
   }, []);
 
