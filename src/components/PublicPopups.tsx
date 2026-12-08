@@ -16,8 +16,8 @@ import {
 } from "lucide-react";
 import { API_URL } from "@/lib/api";
 
-const PROMO_COOLDOWN = 10 * 60 * 1000; // 10 min
-const ORDER_COOLDOWN = 5 * 60 * 1000; // 5 min
+const PROMO_COOLDOWN = 60 * 60 * 1000; // 60 min
+const ORDER_COOLDOWN = 30 * 60 * 1000; // 30 min
 
 function cooldownPassed(key: string, ms: number): boolean {
   try {
