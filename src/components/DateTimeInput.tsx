@@ -58,6 +58,7 @@ export default function DateTimeInput({
   const datePopupRef = useRef<HTMLDivElement>(null);
   const timePopupRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ top: 0, left: 0 });
+  const clockRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -102,6 +103,15 @@ export default function DateTimeInput({
     onDateChange(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
     setOpen(null);
     setCalView("days");
+  };
+
+  const syncAmpm = () => {
+    if (!time) {
+      setAmpm("AM");
+      return;
+    }
+    const hh = parseInt(time.split(":")[0], 10);
+    if (!Number.isNaN(hh)) setAmpm(hh >= 12 ? "PM" : "AM");
   };
 
   const selectHour = (hour12: number) => {
@@ -372,6 +382,7 @@ export default function DateTimeInput({
             }}
             onFocus={() => {
               if (open !== "time") {
+                syncAmpm();
                 const r = timeWrapRef.current?.getBoundingClientRect();
                 if (r) setPos({ top: smartTop(r, 320), left: r.left });
                 setOpen("time");
@@ -385,6 +396,7 @@ export default function DateTimeInput({
             type="button"
             onClick={() => {
               if (open === "time") { setOpen(null); return; }
+              syncAmpm();
               const r = timeWrapRef.current?.getBoundingClientRect();
               if (r) setPos({ top: smartTop(r, 320), left: r.left });
               setOpen("time");
@@ -418,7 +430,23 @@ export default function DateTimeInput({
               <div className="text-xs text-[#6b5a4a] dark:text-[#a89880] mb-2">
                 {mode === "hour" ? "Choisir l'heure" : "Choisir les minutes"}
               </div>
-              <div className="relative w-48 h-48">
+              <div
+                ref={clockRef}
+                className="relative w-48 h-48"
+                onMouseMove={(e) => {
+                  const rect = clockRef.current?.getBoundingClientRect();
+                  if (!rect) return;
+                  const dx = e.clientX - (rect.left + rect.width / 2);
+                  const dy = e.clientY - (rect.top + rect.height / 2);
+                  if (Math.hypot(dx, dy) < 22) return;
+                  let angle = Math.atan2(dy, dx) + Math.PI / 2;
+                  if (angle < 0) angle += 2 * Math.PI;
+                  const count = 12;
+                  const idx = Math.round((angle / (2 * Math.PI)) * count) % count;
+                  setHoverAngle((idx / count) * 2 * Math.PI);
+                }}
+                onMouseLeave={() => setHoverAngle(null)}
+              >
                 <div className="absolute inset-0 rounded-full border border-[#e8a0a0]/30 bg-[#f0e0d4]/40 dark:bg-[#050302]/60" />
                 <AnimatePresence mode="wait">
                 <motion.div
@@ -441,8 +469,6 @@ export default function DateTimeInput({
                     <button
                       key={num}
                       type="button"
-                      onMouseEnter={() => setHoverAngle(angle)}
-                      onMouseLeave={() => setHoverAngle(null)}
                       onClick={() =>
                         mode === "hour" ? selectHour(num) : selectMinute(num)
                       }
@@ -458,30 +484,40 @@ export default function DateTimeInput({
                   );
                 })}
                 {(() => {
-                  const nums = mode === "hour" ? hourNumbers : minuteNumbers;
-                  const selectedValue =
-                    mode === "hour"
-                      ? hourNumbers.indexOf(h % 12 === 0 ? 12 : h % 12)
-                      : minuteNumbers.indexOf(Math.floor(m / 5) * 5);
-                  const selectedAngle =
-                    (Math.max(0, selectedValue) / nums.length) * 2 * Math.PI - Math.PI / 2;
-                  const angle = hoverAngle ?? selectedAngle;
-                  const length = mode === "hour" ? 46 : 64;
+                  const hourIdx = Math.max(0, hourNumbers.indexOf(h % 12 === 0 ? 12 : h % 12));
+                  const minuteIdx = Math.max(0, minuteNumbers.indexOf(Math.floor(m / 5) * 5));
+                  const hourBase = (hourIdx / hourNumbers.length) * 2 * Math.PI;
+                  const minuteBase = (minuteIdx / minuteNumbers.length) * 2 * Math.PI;
+                  const hourAngle = mode === "hour" && hoverAngle != null ? hoverAngle : hourBase;
+                  const minuteAngle =
+                    mode === "minute" && hoverAngle != null ? hoverAngle : minuteBase;
                   return (
-                    <div
-                      className="absolute left-1/2 top-1/2 pointer-events-none transition-transform duration-150 ease-out"
-                      style={{ transform: `rotate(${angle}rad)` }}
-                    >
+                    <>
                       <div
-                        className="bg-[#c97b7b] rounded-full"
+                        className="absolute left-1/2 top-1/2 pointer-events-none transition-transform duration-150 ease-out"
                         style={{
-                          width: mode === "hour" ? 4 : 3,
-                          height: length,
-                          marginLeft: mode === "hour" ? -2 : -1.5,
-                          marginTop: -length,
+                          transform: `rotate(${hourAngle}rad)`,
+                          opacity: mode === "hour" ? 1 : 0.35,
                         }}
-                      />
-                    </div>
+                      >
+                        <div
+                          className="bg-[#c97b7b] rounded-full"
+                          style={{ width: 4, height: 44, marginLeft: -2, marginTop: -44 }}
+                        />
+                      </div>
+                      <div
+                        className="absolute left-1/2 top-1/2 pointer-events-none transition-transform duration-150 ease-out"
+                        style={{
+                          transform: `rotate(${minuteAngle}rad)`,
+                          opacity: mode === "minute" ? 1 : 0.35,
+                        }}
+                      >
+                        <div
+                          className="bg-[#c97b7b] rounded-full"
+                          style={{ width: 3, height: 64, marginLeft: -1.5, marginTop: -64 }}
+                        />
+                      </div>
+                    </>
                   );
                 })()}
                 </motion.div>
