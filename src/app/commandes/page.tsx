@@ -55,6 +55,7 @@ export default function CommandesPage() {
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
   const [orderTab, setOrderTab] = useState<"articles" | "details" | "paiements">("details");
+  const [payTarget, setPayTarget] = useState<any | null>(null);
 
   const refreshOrder = async (id: number) => {
     try {
@@ -123,6 +124,7 @@ export default function CommandesPage() {
         }
         await refreshOrder(order.id);
         setPaying(false);
+        setPayTarget(null);
       };
       window.addEventListener("message", handler);
       const timer = setInterval(() => {
@@ -332,8 +334,21 @@ export default function CommandesPage() {
                   État : <span className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">{o.etat}</span> · Total :{" "}
                   <span className="font-semibold">{formatAriary(o.prix_total)}</span>
                 </div>
+                <div className="mt-3 flex items-center justify-end gap-2">
+                {Math.max(0, (o.prix_total || 0) - (o.avance_payer || 0)) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayAmount(0);
+                      setPayError("");
+                      setPayTarget(o);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#8b5a2b] text-white text-xs font-semibold hover:shadow transition"
+                  >
+                    <CreditCard className="w-3.5 h-3.5" /> Payer maintenant
+                  </button>
+                )}
                 {(o.etat === "Livré et payé" || o.etat === "Avis") && (
-                  <div className="mt-3 flex justify-end">
                     <button
                       type="button"
                       onClick={() => {
@@ -354,8 +369,8 @@ export default function CommandesPage() {
                     >
                       <Star className="w-3.5 h-3.5" /> Laisser un avis
                     </button>
-                  </div>
                 )}
+                </div>
               </div>
             );
           })}
@@ -375,7 +390,7 @@ export default function CommandesPage() {
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
-              className="relative w-full max-w-5xl h-[88vh] rounded-3xl bg-white dark:bg-[#0a0604] p-6 flex flex-col overflow-hidden"
+              className="relative w-full max-w-3xl h-[86vh] rounded-3xl bg-white dark:bg-[#0a0604] p-6 flex flex-col overflow-hidden"
             >
               <button
                 onClick={() => setDetail(null)}
@@ -401,8 +416,6 @@ export default function CommandesPage() {
                   0,
                   (detail.prix_total || 0) - (detail.avance_payer || 0)
                 );
-                const payMin = Math.min(remaining, Math.max(300, Math.ceil(remaining / 3)));
-                const payValue = Math.min(Math.max(payAmount || remaining, 300), remaining);
                 return (
                   <div className="mt-4 flex flex-col flex-1 min-h-0">
                     <div className="flex items-center gap-1 border-b border-[#e8a0a0]/30 shrink-0">
@@ -433,55 +446,136 @@ export default function CommandesPage() {
                     <div className="flex-1 min-h-0 overflow-y-auto pt-4 pr-1">
                       {orderTab === "details" && (
                         <div className="space-y-4">
-                          <div className="grid grid-cols-2 gap-3 text-xs">
-                            <div>
-                              <div className="text-[#6b5a4a] dark:text-[#a89880]">Date commande</div>
-                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                                {detail.created_at ? new Date(detail.created_at).toLocaleString() : "—"}
-                              </div>
+                          <div>
+                            <div className="text-[11px] font-semibold uppercase tracking-wide text-[#8b5a2b] dark:text-[#d4a373] mb-2">
+                              Client
                             </div>
-                            <div>
-                              <div className="text-[#6b5a4a] dark:text-[#a89880]">
-                                {detail.type === "livraison" ? "Date de livraison" : "Date de récupération"}
+                            <div className="grid grid-cols-2 gap-3 text-xs">
+                              <div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">Nom</div>
+                                <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3] capitalize">
+                                  {detail.user_name || "—"}
+                                </div>
                               </div>
-                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                                {detail.date_livraison ? new Date(detail.date_livraison).toLocaleString() : "—"}
+                              <div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">Téléphone</div>
+                                <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {detail.user_contact || "—"}
+                                </div>
                               </div>
-                            </div>
-                            <div>
-                              <div className="text-[#6b5a4a] dark:text-[#a89880]">Frais livraison</div>
-                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                                {detail.type === "livraison" ? formatAriary(detail.frais_livraison || 0) : "—"}
-                              </div>
-                            </div>
-                            <div>
-                              <div className="text-[#6b5a4a] dark:text-[#a89880]">Adresse</div>
-                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                                {detail.adresse_livraison || "—"}
+                              <div className="col-span-2">
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">Email</div>
+                                <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {detail.user_email || "—"}
+                                </div>
                               </div>
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-3 gap-2 text-center">
-                            <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
-                              <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Total</div>
-                              <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(detail.prix_total)}</div>
+                          <div className="border-t border-[#e8a0a0]/20 pt-3">
+                            <div className="text-[11px] font-semibold uppercase tracking-wide text-[#8b5a2b] dark:text-[#d4a373] mb-2">
+                              Commande
                             </div>
-                            <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
-                              <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Payé</div>
-                              <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(detail.avance_payer || 0)}</div>
-                            </div>
-                            <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
-                              <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Reste</div>
-                              <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(remaining)}</div>
+                            <div className="grid grid-cols-2 gap-3 text-xs">
+                              <div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">Code de suivi</div>
+                                <div className="font-mono font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {detail.tracking_code || `#${detail.id}`}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">Type</div>
+                                <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {detail.type === "livraison" ? "Livraison" : "Récupération"}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">État</div>
+                                <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {detail.etat}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">Paiement</div>
+                                <div className="mt-0.5">
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${paymentState(detail.prix_total, detail.avance_payer).cls}`}>
+                                    {paymentState(detail.prix_total, detail.avance_payer).label}
+                                  </span>
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">Date commande</div>
+                                <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {detail.created_at ? new Date(detail.created_at).toLocaleString() : "—"}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">
+                                  {detail.type === "livraison" ? "Date de livraison" : "Date de récupération"}
+                                </div>
+                                <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {detail.date_livraison ? new Date(detail.date_livraison).toLocaleString() : "—"}
+                                </div>
+                              </div>
                             </div>
                           </div>
 
+                          <div className="border-t border-[#e8a0a0]/20 pt-3">
+                            <div className="text-[11px] font-semibold uppercase tracking-wide text-[#8b5a2b] dark:text-[#d4a373] mb-2">
+                              Livraison
+                            </div>
+                            <div className="grid grid-cols-2 gap-3 text-xs">
+                              <div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">Adresse</div>
+                                <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {detail.adresse_livraison || "—"}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">Frais livraison</div>
+                                <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {detail.type === "livraison" ? formatAriary(detail.frais_livraison || 0) : "—"}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="border-t border-[#e8a0a0]/20 pt-3">
+                            <div className="text-[11px] font-semibold uppercase tracking-wide text-[#8b5a2b] dark:text-[#d4a373] mb-2">
+                              Résumé
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 text-center">
+                              <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
+                                <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Total</div>
+                                <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(detail.prix_total)}</div>
+                              </div>
+                              <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
+                                <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Payé</div>
+                                <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(detail.avance_payer || 0)}</div>
+                              </div>
+                              <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
+                                <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Reste</div>
+                                <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(remaining)}</div>
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       )}
 
                       {orderTab === "articles" && (
                         <div className="space-y-2">
+                          <div className="flex items-center justify-between text-xs text-[#6b5a4a] dark:text-[#a89880]">
+                            <span>
+                              {(detail.items || []).length} article(s)
+                            </span>
+                            <span>
+                              {(detail.items || []).reduce(
+                                (sum: number, it: any) => sum + Number(it.qte || 0),
+                                0
+                              )}{" "}
+                              portion(s)
+                            </span>
+                          </div>
                           {(detail.items || []).map((it: any) => (
                             <div key={it.id} className="rounded-2xl bg-[#f0e0d4] dark:bg-[#050302] p-3">
                               <div className="flex items-start gap-3">
@@ -498,7 +592,19 @@ export default function CommandesPage() {
                                     {it.catalogue_titre || "Article"}
                                   </div>
                                   <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
-                                    {it.qte} × {formatAriary(it.prix_unitaire)} ·{" "}
+                                    Quantité : <span className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">{it.qte}</span>
+                                    {" · "}Prix unitaire :{" "}
+                                    <span className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                      {formatAriary(it.prix_unitaire)}
+                                    </span>
+                                  </div>
+                                  {it.portion_nb ? (
+                                    <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
+                                      Portion : <span className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">{it.portion_nb} personnes</span>
+                                    </div>
+                                  ) : null}
+                                  <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
+                                    Total ligne :{" "}
                                     <span className="font-semibold text-[#8b5a2b] dark:text-[#d4a373]">
                                       {formatAriary(it.total)}
                                     </span>
@@ -537,7 +643,48 @@ export default function CommandesPage() {
                       )}
 
                       {orderTab === "paiements" && (
-                        <div className="space-y-1.5">
+                        <div className="space-y-3">
+                                                    <div className="rounded-2xl border border-[#e8a0a0]/30 bg-white dark:bg-[#0a0604] p-3 space-y-1.5 text-xs">
+                            <div className="flex justify-between text-[#6b5a4a] dark:text-[#a89880]">
+                              <span>Sous-total articles</span>
+                              <span className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                {formatAriary(
+                                  (detail.items || []).reduce(
+                                    (sum: number, it: any) => sum + Number(it.total || 0),
+                                    0
+                                  )
+                                )}
+                              </span>
+                            </div>
+                            {detail.type === "livraison" && (
+                              <div className="flex justify-between text-[#6b5a4a] dark:text-[#a89880]">
+                                <span>Frais de livraison</span>
+                                <span className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {formatAriary(detail.frais_livraison || 0)}
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex justify-between border-t border-[#e8a0a0]/20 pt-1.5 font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                              <span>Total commande</span>
+                              <span className="text-[#8b5a2b] dark:text-[#d4a373]">
+                                {formatAriary(detail.prix_total)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-[#6b5a4a] dark:text-[#a89880]">
+                              <span>Payé</span>
+                              <span className="font-semibold text-emerald-600">
+                                {formatAriary(detail.avance_payer || 0)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-[#6b5a4a] dark:text-[#a89880]">
+                              <span>Reste</span>
+                              <span className="font-semibold text-[#c97b7b]">
+                                {formatAriary(Math.max(0, (detail.prix_total || 0) - (detail.avance_payer || 0)))}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
                           {(detail.paiements || []).length === 0 && (
                             <p className="text-sm text-[#6b5a4a] dark:text-[#a89880]">
                               Aucun paiement enregistré.
@@ -570,56 +717,11 @@ export default function CommandesPage() {
                               </span>
                             </div>
                           ))}
+                          </div>
                         </div>
                       )}
                     </div>
 
-                    {remaining > 0 && (
-                      <div className="mt-3 shrink-0 rounded-2xl bg-[#f0e0d4] dark:bg-[#050302] p-3 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                            Payer le reste
-                          </span>
-                          <span className="font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
-                            {formatAriary(payValue)}
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={payMin}
-                          max={remaining}
-                          step={1}
-                          value={payValue}
-                          onChange={(e) => setPayAmount(Number(e.target.value))}
-                          className="w-full accent-[#c97b7b]"
-                        />
-                        <div className="flex items-center justify-between gap-2 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
-                          <span>Min {formatAriary(payMin)}</span>
-                          <input
-                            type="number"
-                            value={payAmount || remaining}
-                            onChange={(e) => setPayAmount(Number(e.target.value))}
-                            onBlur={(e) => {
-                              const v = Number(e.target.value);
-                              setPayAmount(
-                                Math.min(Math.max(Number.isNaN(v) ? 300 : v, payMin), remaining)
-                              );
-                            }}
-                            className="w-28 px-2 py-1 rounded-lg bg-white dark:bg-[#0a0604] border border-[#e8a0a0]/30 text-right text-xs"
-                          />
-                          <span>Max {formatAriary(remaining)}</span>
-                        </div>
-                        {payError && <p className="text-xs text-red-500">{payError}</p>}
-                        <button
-                          onClick={() => payRemaining(detail)}
-                          disabled={paying}
-                          className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm disabled:opacity-50 inline-flex items-center justify-center gap-2"
-                        >
-                          {paying && <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
-                          {paying ? "Paiement..." : `Payer ${formatAriary(payValue)} avec Papi`}
-                        </button>
-                      </div>
-                    )}
                   </div>
                 );
               })()}
@@ -740,6 +842,98 @@ export default function CommandesPage() {
                   </button>
                 </>
               )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {payTarget && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              className="relative w-full max-w-md rounded-3xl bg-white dark:bg-[#0a0604] p-6"
+            >
+              <button
+                onClick={() => setPayTarget(null)}
+                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/40 text-white flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <h3 className="font-display text-lg font-bold text-[#2a1d13] dark:text-[#f5e9d3]">
+                Paiement
+              </h3>
+              <p className="text-xs text-[#6b5a4a] dark:text-[#a89880] mt-0.5">
+                Commande {payTarget.tracking_code || `#${payTarget.id}`}
+              </p>
+
+              {(() => {
+                const remaining = Math.max(
+                  0,
+                  (payTarget.prix_total || 0) - (payTarget.avance_payer || 0)
+                );
+                const payMin = Math.min(remaining, Math.max(300, Math.ceil(remaining / 3)));
+                const payValue = Math.min(Math.max(payAmount || remaining, 300), remaining);
+                return (
+                  <div className="mt-4 space-y-2.5">
+                    <div className="flex items-center justify-between rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-3 py-2">
+                      <span className="text-xs text-[#6b5a4a] dark:text-[#a89880]">Reste à payer</span>
+                      <span className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">
+                        {formatAriary(remaining)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                        Montant
+                      </span>
+                      <span className="font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
+                        {formatAriary(payValue)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={payMin}
+                      max={remaining}
+                      step={1}
+                      value={payValue}
+                      onChange={(e) => setPayAmount(Number(e.target.value))}
+                      className="w-full accent-[#c97b7b]"
+                    />
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
+                      <span>Min {formatAriary(payMin)}</span>
+                      <input
+                        type="number"
+                        value={payAmount || remaining}
+                        onChange={(e) => setPayAmount(Number(e.target.value))}
+                        onBlur={(e) => {
+                          const v = Number(e.target.value);
+                          setPayAmount(
+                            Math.min(Math.max(Number.isNaN(v) ? 300 : v, payMin), remaining)
+                          );
+                        }}
+                        className="w-28 px-2 py-1 rounded-lg bg-white dark:bg-[#0a0604] border border-[#e8a0a0]/30 text-right text-xs"
+                      />
+                      <span>Max {formatAriary(remaining)}</span>
+                    </div>
+                    {payError && <p className="text-xs text-red-500">{payError}</p>}
+                    <button
+                      onClick={() => payRemaining(payTarget)}
+                      disabled={paying}
+                      className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                    >
+                      {paying && <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
+                      {paying ? "Paiement..." : `Payer ${formatAriary(payValue)} avec Papi`}
+                    </button>
+                  </div>
+                );
+              })()}
             </motion.div>
           </motion.div>
         )}

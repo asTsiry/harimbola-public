@@ -45,6 +45,7 @@ export default function CartDrawer() {
             qte: it.qty,
             prix_unitaire: it.prix,
             total: it.total,
+            portion_nb: it.portion || null,
             details: it.details || null,
             photo: it.modelPhoto || null,
           })),
