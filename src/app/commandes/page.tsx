@@ -51,6 +51,93 @@ export default function CommandesPage() {
   const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [reviewSaving, setReviewSaving] = useState(false);
   const [reviewDone, setReviewDone] = useState(false);
+  const [payAmount, setPayAmount] = useState(0);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
+  const [orderTab, setOrderTab] = useState<"articles" | "details" | "paiements">("details");
+
+  const refreshOrder = async (id: number) => {
+    try {
+      const res = await fetch(`${API_URL}/commandes/${id}`);
+      if (!res.ok) return;
+      const fresh = await res.json();
+      setDetail((prev: any) => (prev && prev.id === id ? fresh : prev));
+      setOrders((prev) => prev.map((o: any) => (o.id === id ? fresh : o)));
+    } catch {
+      // ignore
+    }
+  };
+
+  const payRemaining = async (order: any) => {
+    const remaining = Math.max(0, (order.prix_total || 0) - (order.avance_payer || 0));
+    if (remaining <= 0) return;
+    const amount = Math.min(Math.max(payAmount || remaining, 300), remaining);
+    const reference = order.tracking_code || `HRB-${order.id}`;
+    setPayError("");
+    setPaying(true);
+    const popup = window.open("about:blank", "payment-form-window", "width=500,height=700");
+    if (!popup) {
+      setPaying(false);
+      setPayError("La fenêtre de paiement a été bloquée.");
+      return;
+    }
+    try {
+      const res = await fetch(`${API_URL}/papi/payment-links`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reference,
+          amount,
+          clientName: order.user_name || "Client",
+          description: `Solde commande ${reference}`,
+          commande_id: order.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.paymentLink) {
+        throw new Error(data.detail || "Paiement indisponible.");
+      }
+      popup.location.href = data.paymentLink;
+      const origin = data.form_origin || "https://payment-form.papi.mg";
+      let done = false;
+      const handler = async (event: MessageEvent) => {
+        if (event.origin !== origin) return;
+        if (event.source !== popup) return;
+        if (!event.data || event.data.type !== "PAYMENT_STATUS") return;
+        if (done) return;
+        done = true;
+        window.removeEventListener("message", handler);
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          try {
+            const check = await fetch(
+              `${API_URL}/papi/payment-links/${encodeURIComponent(reference)}`
+            );
+            if (check.ok) {
+              const status = await check.json();
+              if (status.paymentStatus === "SUCCESS" || status.linkStatus === "PAID") break;
+            }
+          } catch {
+            // retry
+          }
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+        await refreshOrder(order.id);
+        setPaying(false);
+      };
+      window.addEventListener("message", handler);
+      const timer = setInterval(() => {
+        if (popup.closed) {
+          clearInterval(timer);
+          window.removeEventListener("message", handler);
+          setPaying(false);
+        }
+      }, 1000);
+    } catch (err) {
+      popup.close();
+      setPaying(false);
+      setPayError(err instanceof Error ? err.message : "Erreur de paiement.");
+    }
+  };
 
   const submitReview = async () => {
     if (!review || !reviewText.trim()) return;
@@ -117,6 +204,15 @@ export default function CommandesPage() {
     };
     load();
   }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setPayAmount(0);
+      setPayError("");
+      setOrderTab("details");
+    }, 0);
+    return () => clearTimeout(t);
+  }, [detail?.id]);
 
   useEffect(() => {
     const handler = () => {
@@ -279,7 +375,7 @@ export default function CommandesPage() {
               initial={{ scale: 0.92, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.92, opacity: 0 }}
-              className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#0a0604] p-6"
+              className="relative w-full max-w-5xl h-[88vh] rounded-3xl bg-white dark:bg-[#0a0604] p-6 flex flex-col overflow-hidden"
             >
               <button
                 onClick={() => setDetail(null)}
@@ -300,144 +396,233 @@ export default function CommandesPage() {
                 </span>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <div className="text-[#6b5a4a] dark:text-[#a89880]">Date commande</div>
-                  <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                    {detail.created_at ? new Date(detail.created_at).toLocaleString() : "—"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[#6b5a4a] dark:text-[#a89880]">
-                    {detail.type === "livraison" ? "Date de livraison" : "Date de récupération"}
-                  </div>
-                  <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                    {detail.date_livraison ? new Date(detail.date_livraison).toLocaleString() : "—"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[#6b5a4a] dark:text-[#a89880]">Frais livraison</div>
-                  <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                    {detail.type === "livraison" ? formatAriary(detail.frais_livraison || 0) : "—"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[#6b5a4a] dark:text-[#a89880]">Adresse</div>
-                  <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                    {detail.adresse_livraison || "—"}
-                  </div>
-                </div>
-              </div>
+              {(() => {
+                const remaining = Math.max(
+                  0,
+                  (detail.prix_total || 0) - (detail.avance_payer || 0)
+                );
+                const payMin = Math.min(remaining, Math.max(300, Math.ceil(remaining / 3)));
+                const payValue = Math.min(Math.max(payAmount || remaining, 300), remaining);
+                return (
+                  <div className="mt-4 flex flex-col flex-1 min-h-0">
+                    <div className="flex items-center gap-1 border-b border-[#e8a0a0]/30 shrink-0">
+                      {[
+                        { key: "details", label: "Détails" },
+                        { key: "articles", label: `Articles (${(detail.items || []).length})` },
+                        {
+                          key: "paiements",
+                          label: `Paiements (${(detail.paiements || []).length})`,
+                        },
+                      ].map((t) => (
+                        <button
+                          key={t.key}
+                          onClick={() =>
+                            setOrderTab(t.key as "articles" | "details" | "paiements")
+                          }
+                          className={`px-3 py-2 text-sm font-semibold border-b-2 -mb-px transition ${
+                            orderTab === t.key
+                              ? "border-[#c97b7b] text-[#c97b7b] dark:text-[#e8a0a0]"
+                              : "border-transparent text-[#6b5a4a] dark:text-[#a89880] hover:text-[#8b5a2b]"
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
 
-              <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
-                  <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Total</div>
-                  <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(detail.prix_total)}</div>
-                </div>
-                <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
-                  <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Payé</div>
-                  <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(detail.avance_payer || 0)}</div>
-                </div>
-                <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
-                  <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Reste</div>
-                  <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">
-                    {formatAriary(Math.max(0, (detail.prix_total || 0) - (detail.avance_payer || 0)))}
-                  </div>
-                </div>
-              </div>
+                    <div className="flex-1 min-h-0 overflow-y-auto pt-4 pr-1">
+                      {orderTab === "details" && (
+                        <div className="space-y-4">
+                          <div className="grid grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <div className="text-[#6b5a4a] dark:text-[#a89880]">Date commande</div>
+                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                {detail.created_at ? new Date(detail.created_at).toLocaleString() : "—"}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[#6b5a4a] dark:text-[#a89880]">
+                                {detail.type === "livraison" ? "Date de livraison" : "Date de récupération"}
+                              </div>
+                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                {detail.date_livraison ? new Date(detail.date_livraison).toLocaleString() : "—"}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[#6b5a4a] dark:text-[#a89880]">Frais livraison</div>
+                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                {detail.type === "livraison" ? formatAriary(detail.frais_livraison || 0) : "—"}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[#6b5a4a] dark:text-[#a89880]">Adresse</div>
+                              <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                {detail.adresse_livraison || "—"}
+                              </div>
+                            </div>
+                          </div>
 
-              <div className="mt-5">
-                <div className="text-sm font-semibold text-[#2a1d13] dark:text-[#f5e9d3] mb-2">Articles</div>
-                <div className="space-y-2">
-                  {(detail.items || []).map((it: any) => (
-                    <div key={it.id} className="rounded-2xl bg-[#f0e0d4] dark:bg-[#050302] p-3">
-                      <div className="flex items-start gap-3">
-                        {it.photo ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={mediaUrl(`/media/upload/${it.photo}`)}
-                            alt={it.catalogue_titre || "Photo modèle"}
-                            className="w-16 h-16 rounded-xl object-cover bg-white shrink-0"
-                          />
-                        ) : null}
-                        <div className="flex-1 min-w-0">
-                          <div className="font-semibold text-sm text-[#2a1d13] dark:text-[#f5e9d3] truncate">
-                            {it.catalogue_titre || "Article"}
+                          <div className="grid grid-cols-3 gap-2 text-center">
+                            <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
+                              <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Total</div>
+                              <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(detail.prix_total)}</div>
+                            </div>
+                            <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
+                              <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Payé</div>
+                              <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(detail.avance_payer || 0)}</div>
+                            </div>
+                            <div className="rounded-xl bg-[#f0e0d4] dark:bg-[#050302] px-2 py-2">
+                              <div className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">Reste</div>
+                              <div className="font-bold text-[#8b5a2b] dark:text-[#d4a373]">{formatAriary(remaining)}</div>
+                            </div>
                           </div>
-                          <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
-                            {it.qte} × {formatAriary(it.prix_unitaire)} ·{" "}
-                            <span className="font-semibold text-[#8b5a2b] dark:text-[#d4a373]">
-                              {formatAriary(it.total)}
-                            </span>
-                          </div>
-                          {it.details && (
-                            <p className="mt-1 text-xs text-[#6b5a4a] dark:text-[#a89880] whitespace-pre-wrap">
-                              {it.details}
+
+                        </div>
+                      )}
+
+                      {orderTab === "articles" && (
+                        <div className="space-y-2">
+                          {(detail.items || []).map((it: any) => (
+                            <div key={it.id} className="rounded-2xl bg-[#f0e0d4] dark:bg-[#050302] p-3">
+                              <div className="flex items-start gap-3">
+                                {it.photo ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={mediaUrl(`/media/upload/${it.photo}`)}
+                                    alt={it.catalogue_titre || "Photo modèle"}
+                                    className="w-16 h-16 rounded-xl object-cover bg-white shrink-0"
+                                  />
+                                ) : null}
+                                <div className="flex-1 min-w-0">
+                                  <div className="font-semibold text-sm text-[#2a1d13] dark:text-[#f5e9d3] truncate">
+                                    {it.catalogue_titre || "Article"}
+                                  </div>
+                                  <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
+                                    {it.qte} × {formatAriary(it.prix_unitaire)} ·{" "}
+                                    <span className="font-semibold text-[#8b5a2b] dark:text-[#d4a373]">
+                                      {formatAriary(it.total)}
+                                    </span>
+                                  </div>
+                                  {it.details && (
+                                    <p className="mt-1 text-xs text-[#6b5a4a] dark:text-[#a89880] whitespace-pre-wrap">
+                                      {it.details}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              {(detail.etat === "Livré et payé" || detail.etat === "Avis") && it.catalogue_id && (
+                                <div className="mt-2 flex justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setReviewOptions([]);
+                                      setReview({
+                                        catalogueId: it.catalogue_id,
+                                        titre: it.catalogue_titre || "Article",
+                                        commandeId: detail.id,
+                                      });
+                                      setReviewText("");
+                                      setReviewRating(5);
+                                      setReviewDone(false);
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white dark:bg-[#0a0604] text-[10px] font-semibold text-[#8b5a2b] dark:text-[#d4a373] hover:bg-[#e8a0a0]/20 transition"
+                                  >
+                                    <Star className="w-3 h-3" /> Laisser un avis
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {orderTab === "paiements" && (
+                        <div className="space-y-1.5">
+                          {(detail.paiements || []).length === 0 && (
+                            <p className="text-sm text-[#6b5a4a] dark:text-[#a89880]">
+                              Aucun paiement enregistré.
                             </p>
                           )}
-                        </div>
-                      </div>
-                      {(detail.etat === "Livré et payé" || detail.etat === "Avis") && it.catalogue_id && (
-                        <div className="mt-2 flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setReviewOptions([]);
-                              setReview({
-                                catalogueId: it.catalogue_id,
-                                titre: it.catalogue_titre || "Article",
-                                commandeId: detail.id,
-                              });
-                              setReviewText("");
-                              setReviewDone(false);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white dark:bg-[#0a0604] text-[10px] font-semibold text-[#8b5a2b] dark:text-[#d4a373] hover:bg-[#e8a0a0]/20 transition"
-                          >
-                            <Star className="w-3 h-3" /> Laisser un avis
-                          </button>
+                          {(detail.paiements || []).map((pay: any) => (
+                            <div
+                              key={pay.id}
+                              className="flex items-center justify-between gap-2 text-xs bg-[#f0e0d4] dark:bg-[#050302] rounded-xl px-3 py-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                                  {formatAriary(pay.amount)}
+                                </div>
+                                <div className="text-[#6b5a4a] dark:text-[#a89880]">
+                                  {pay.created_at ? new Date(pay.created_at).toLocaleString() : ""}
+                                  {pay.method ? ` · ${pay.method}` : ""}
+                                </div>
+                              </div>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                  pay.status === "SUCCESS" || pay.status === "PAID"
+                                    ? "bg-emerald-100 text-emerald-700"
+                                    : pay.status === "FAILED"
+                                      ? "bg-red-100 text-red-600"
+                                      : "bg-amber-100 text-amber-700"
+                                }`}
+                              >
+                                {pay.status}
+                              </span>
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              {(detail.paiements || []).length > 0 && (
-                <div className="mt-5">
-                  <div className="text-sm font-semibold text-[#2a1d13] dark:text-[#f5e9d3] mb-2">
-                    Historique des paiements
-                  </div>
-                  <div className="space-y-1.5">
-                    {(detail.paiements || []).map((pay: any) => (
-                      <div
-                        key={pay.id}
-                        className="flex items-center justify-between gap-2 text-xs bg-[#f0e0d4] dark:bg-[#050302] rounded-xl px-3 py-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                            {formatAriary(pay.amount)}
-                          </div>
-                          <div className="text-[#6b5a4a] dark:text-[#a89880]">
-                            {pay.created_at ? new Date(pay.created_at).toLocaleString() : ""}
-                            {pay.method ? ` · ${pay.method}` : ""}
-                          </div>
+                    {remaining > 0 && (
+                      <div className="mt-3 shrink-0 rounded-2xl bg-[#f0e0d4] dark:bg-[#050302] p-3 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
+                            Payer le reste
+                          </span>
+                          <span className="font-display text-lg font-bold text-[#8b5a2b] dark:text-[#d4a373]">
+                            {formatAriary(payValue)}
+                          </span>
                         </div>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            pay.status === "SUCCESS" || pay.status === "PAID"
-                              ? "bg-emerald-100 text-emerald-700"
-                              : pay.status === "FAILED"
-                                ? "bg-red-100 text-red-600"
-                                : "bg-amber-100 text-amber-700"
-                          }`}
+                        <input
+                          type="range"
+                          min={payMin}
+                          max={remaining}
+                          step={1}
+                          value={payValue}
+                          onChange={(e) => setPayAmount(Number(e.target.value))}
+                          className="w-full accent-[#c97b7b]"
+                        />
+                        <div className="flex items-center justify-between gap-2 text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
+                          <span>Min {formatAriary(payMin)}</span>
+                          <input
+                            type="number"
+                            value={payAmount || remaining}
+                            onChange={(e) => setPayAmount(Number(e.target.value))}
+                            onBlur={(e) => {
+                              const v = Number(e.target.value);
+                              setPayAmount(
+                                Math.min(Math.max(Number.isNaN(v) ? 300 : v, payMin), remaining)
+                              );
+                            }}
+                            className="w-28 px-2 py-1 rounded-lg bg-white dark:bg-[#0a0604] border border-[#e8a0a0]/30 text-right text-xs"
+                          />
+                          <span>Max {formatAriary(remaining)}</span>
+                        </div>
+                        {payError && <p className="text-xs text-red-500">{payError}</p>}
+                        <button
+                          onClick={() => payRemaining(detail)}
+                          disabled={paying}
+                          className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm disabled:opacity-50 inline-flex items-center justify-center gap-2"
                         >
-                          {pay.status}
-                        </span>
+                          {paying && <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
+                          {paying ? "Paiement..." : `Payer ${formatAriary(payValue)} avec Papi`}
+                        </button>
                       </div>
-                    ))}
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </motion.div>
           </motion.div>
         )}

@@ -8,6 +8,9 @@ import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import Image from "next/image";
 import { useCart } from "@/components/CartProvider";
+import { getOrCreateAnonUser } from "@/lib/identity";
+import { deleteCookie } from "@/lib/cookies";
+import { API_URL } from "@/lib/api";
 
 const links = [
   { href: "#accueil", label: "Accueil" },
@@ -160,14 +163,32 @@ export default function Navbar() {
                       </Link>
                       {logged ? (
                         <button
-                          onClick={() => {
+                          onClick={async () => {
                             setUserMenu(false);
                             try {
                               localStorage.removeItem("harimbola_token");
+                              localStorage.removeItem("harimbola_user");
+                              localStorage.removeItem("harimbola_anon_user");
+                              localStorage.removeItem("harimbola_contact");
+                              localStorage.removeItem("harimbola_account");
+                            } catch {
+                              // ignore
+                            }
+                            try {
+                              deleteCookie("harimbola_account");
                             } catch {
                               // ignore
                             }
                             setLogged(false);
+                            // become a fresh anonymous visitor
+                            try {
+                              const anon = await getOrCreateAnonUser(API_URL);
+                              setUserName(anon?.name || null);
+                              setUserPhoto(anon?.photo || null);
+                            } catch {
+                              // ignore
+                            }
+                            window.location.href = "/";
                           }}
                           className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-red-500 hover:bg-red-50"
                         >
