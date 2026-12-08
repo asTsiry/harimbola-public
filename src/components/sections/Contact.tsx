@@ -149,6 +149,15 @@ export default function Contact() {
                 <p className="text-sm text-[#6b5a4a] dark:text-[#a89880] mt-2">
                   Nous vous répondrons très vite.
                 </p>
+                <button
+                  onClick={() => {
+                    setSent(false);
+                    setMsgText("");
+                  }}
+                  className="mt-5 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#d4a373] to-[#8b5a2b] text-[#1a120b] font-semibold text-sm hover:shadow transition"
+                >
+                  Nouveau message
+                </button>
               </div>
             ) : (
               <form onSubmit={submitMessage} className="space-y-4">

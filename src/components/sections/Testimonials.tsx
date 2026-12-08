@@ -1,29 +1,60 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Star, Quote } from "lucide-react";
 import Image from "next/image";
 import { mediaUrl } from "@/lib/mockData";
+import { useEffect, useState } from "react";
+import { API_URL } from "@/lib/api";
 
-const testimonials = [
-  {
-    name: "Nirina R.",
-    text: "La Montagne de Chocolat a fait sensation à l'anniversaire de mon fils. Personnalisation parfaite, goût incroyable !",
-    rating: 5,
-  },
-  {
-    name: "Hanta M.",
-    text: "Gâteau Bible dorée pour nos fiançailles — exactement comme demandé. Service impeccable et livraison soignée.",
-    rating: 5,
-  },
-  {
-    name: "Tojo A.",
-    text: "Manoir de Batman : mon enfant était aux anges. Équipe à l'écoute, résultat bluffant. Je recommande !",
-    rating: 5,
-  },
-];
+type Testimonial = { id: number; name: string; text: string; rating: number };
+
+const SLOTS = 3;
 
 export default function Testimonials() {
+  const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
+  const [slots, setSlots] = useState<Testimonial[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_URL}/testimonials/`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (!cancelled) setTestimonials(data || []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // initial slots
+  useEffect(() => {
+    const t = setTimeout(() => setSlots(testimonials.slice(0, SLOTS)), 0);
+    return () => clearTimeout(t);
+  }, [testimonials]);
+
+  // one card rotates every 5s, so each testimonial stays ~15s, staggered
+  useEffect(() => {
+    if (testimonials.length <= 1) return;
+    let step = 0;
+    const timer = setInterval(() => {
+      const slot = step % Math.min(SLOTS, testimonials.length);
+      step += 1;
+      setSlots((prev) => {
+        if (prev.length === 0) return prev;
+        const others = prev.filter((_, i) => i !== slot);
+        const candidates = testimonials.filter((t) => !others.some((o) => o.id === t.id));
+        if (candidates.length === 0) return prev;
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        const next = [...prev];
+        next[slot] = pick;
+        return next;
+      });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [testimonials]);
+
   return (
     <section className="relative py-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
       <div className="absolute inset-0 -z-10">
@@ -47,15 +78,23 @@ export default function Testimonials() {
         </motion.div>
 
         <div className="grid md:grid-cols-3 gap-6">
-          {testimonials.map((t, i) => (
+          {slots.map((t, i) => (
             <motion.div
-              key={t.name}
+              key={i}
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: i * 0.1 }}
               className="relative bg-white dark:bg-[#1a120b] rounded-3xl p-6 shadow-lg border border-[#e8a0a0]/20 card-hover"
             >
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={t.id}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.6 }}
+                >
               <Quote className="absolute top-5 right-5 w-8 h-8 text-[#e8a0a0]/30" />
               <div className="flex gap-1 mb-4">
                 {Array.from({ length: t.rating }).map((_, j) => (
@@ -76,8 +115,15 @@ export default function Testimonials() {
                   {t.name}
                 </div>
               </div>
+                </motion.div>
+              </AnimatePresence>
             </motion.div>
           ))}
+          {slots.length === 0 && (
+            <p className="col-span-full text-center text-sm text-[#6b5a4a] dark:text-[#a89880]">
+              Aucun témoignage pour le moment.
+            </p>
+          )}
         </div>
       </div>
     </section>
