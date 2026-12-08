@@ -9,6 +9,7 @@ import Footer from "@/components/Footer";
 import { API_URL } from "@/lib/api";
 import { getOrCreateAnonUser } from "@/lib/identity";
 import { formatAriary, mediaUrl } from "@/lib/mockData";
+import { useScrollLock } from "@/lib/useScrollLock";
 
 const STEPS = [
   { key: "unconfirmed", label: "Non confirmé", icon: CreditCard },
@@ -58,6 +59,7 @@ export default function CommandesPage() {
   const [payTarget, setPayTarget] = useState<any | null>(null);
   const [cancelTarget, setCancelTarget] = useState<any | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  useScrollLock(Boolean(detail) || Boolean(review) || Boolean(payTarget) || Boolean(cancelTarget));
 
   const refreshOrder = async (id: number) => {
     try {

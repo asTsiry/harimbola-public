@@ -15,6 +15,7 @@ import {
   Package,
 } from "lucide-react";
 import { API_URL } from "@/lib/api";
+import { useScrollLock } from "@/lib/useScrollLock";
 
 const PROMO_COOLDOWN = 60 * 60 * 1000; // 60 min
 const ORDER_COOLDOWN = 30 * 60 * 1000; // 30 min
@@ -40,6 +41,7 @@ export default function PublicPopups() {
   const [promoOpen, setPromoOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [order, setOrder] = useState<any | null>(null);
+  useScrollLock(promoOpen || orderOpen);
   const openRef = useRef(false);
 
   useEffect(() => {

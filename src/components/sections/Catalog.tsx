@@ -9,6 +9,7 @@ import { fetchCatalogues, fetchCategories } from "@/lib/api";
 import { getOrCreateAnonUser, type AnonUser } from "@/lib/identity";
 import { API_URL } from "@/lib/api";
 import { mediaUrl } from "@/lib/mockData";
+import { useScrollLock } from "@/lib/useScrollLock";
 import dynamic from "next/dynamic";
 const Dropdown = dynamic(() => import("@/components/Dropdown"), { ssr: false });
 
@@ -100,6 +101,7 @@ export default function Catalog() {
   const [orderOpen, setOrderOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  useScrollLock(Boolean(selectedId) || orderOpen || confirmDiscard);
   const [orderModel, setOrderModel] = useState<string>("");
   const [orderPrix, setOrderPrix] = useState<number>(4000);
 
@@ -277,10 +279,10 @@ export default function Catalog() {
               Nos créations <span className="gradient-text">signature</span>
             </h2>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:mx-0 sm:px-0">
             <button
               onClick={() => setFilter("all")}
-              className={`px-3 py-1.5 rounded-full text-xs transition ${
+              className={`shrink-0 snap-start px-3 py-1.5 rounded-full text-xs transition ${
                 filter === "all"
                   ? "bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold shadow"
                   : "bg-white dark:bg-[#050302] text-[#6b5a4a] dark:text-[#a89880] hover:text-[#c97b7b] dark:hover:text-[#e8a0a0] border border-[#e8a0a0]/30"
@@ -294,7 +296,7 @@ export default function Catalog() {
                 <button
                   key={c.id}
                   onClick={() => setFilter(c.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs transition ${
+                  className={`shrink-0 snap-start px-3 py-1.5 rounded-full text-xs transition ${
                     filter === c.id
                       ? "bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold shadow"
                       : "bg-white dark:bg-[#050302] text-[#6b5a4a] dark:text-[#a89880] hover:text-[#c97b7b] dark:hover:text-[#e8a0a0] border border-[#e8a0a0]/30"
@@ -314,10 +316,15 @@ export default function Catalog() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }}
               transition={{ duration: 0.5, delay: i * 0.06 }}
-              className="group glass rounded-2xl overflow-hidden card-hover relative"
+              onClick={() => {
+                setSelectedId(cake.id);
+                setDescExpanded(false);
+                setImgIdx(0);
+              }}
+              className="group glass rounded-2xl overflow-hidden card-hover relative cursor-pointer"
             >
               <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition duration-500 bg-gradient-to-br from-[#e8a0a0]/20 to-transparent pointer-events-none z-0" />
-              <div className="relative h-40 overflow-hidden">
+              <div className="relative h-52 sm:h-40 overflow-hidden">
                 <Image
                   src={imgFor(cake.photos?.[0])}
                   alt={cake.titre}
@@ -389,7 +396,8 @@ export default function Catalog() {
                     </div>
                   </div>
                   <button
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation();
                       setOrderCake(cake.id);
                       setOrderModel(cake.titre);
                       setOrderPrix(cake.prixPortion);
@@ -406,7 +414,7 @@ export default function Catalog() {
                       setOrderAvance("");
                       setOrderDone(false);
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-xs hover:shadow transition"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#e8a0a0] to-[#c97b7b] text-white font-semibold text-sm hover:shadow-lg transition"
                   >
                     <ShoppingCart className="w-3.5 h-3.5" />
                     Commander
@@ -425,7 +433,7 @@ export default function Catalog() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm"
           >
             <motion.div
               initial={{ scale: 0.92, opacity: 0, y: 20 }}
@@ -433,7 +441,7 @@ export default function Catalog() {
               exit={{ scale: 0.92, opacity: 0, y: 20 }}
               transition={{ duration: 0.25 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-3xl max-h-[95vh] overflow-visible rounded-3xl bg-white dark:bg-[#0a0604] shadow-2xl flex flex-col"
+              className="relative w-full max-w-3xl h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[95vh] rounded-none sm:rounded-3xl bg-white dark:bg-[#0a0604] shadow-2xl flex flex-col overflow-hidden"
             >
               <button
                 onClick={() => setSelectedId(null)}
@@ -443,7 +451,7 @@ export default function Catalog() {
               </button>
 
               <div className="grid md:grid-cols-2 flex-1 min-h-0">
-                <div className="relative h-72 md:h-full group">
+                <div className="relative h-56 sm:h-72 md:h-full group">
                   <AnimatePresence mode="sync">
                     <motion.div
                       key={imgIdx}
@@ -518,7 +526,7 @@ export default function Catalog() {
                     </p>
                   </div>
                 </div>
-                <div className="p-6 flex flex-col overflow-visible">
+                <div className="p-4 sm:p-6 flex flex-col overflow-y-auto min-h-0">
                   <h3 className="font-display text-2xl font-bold text-[#2a1d13] dark:text-[#f5e9d3]">
                     {selected.titre}
                   </h3>
@@ -821,7 +829,7 @@ export default function Catalog() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-[70] flex items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm"
           >
             <motion.div
               initial={{ scale: 0.92, opacity: 0, y: 20 }}
@@ -829,7 +837,7 @@ export default function Catalog() {
               exit={{ scale: 0.92, opacity: 0, y: 20 }}
               transition={{ duration: 0.25 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-3xl max-h-[90vh] overflow-hidden rounded-3xl bg-white dark:bg-[#0a0604] shadow-2xl p-6"
+              className="relative w-full max-w-3xl h-[100dvh] sm:h-auto max-h-[100dvh] sm:max-h-[90vh] overflow-y-auto rounded-none sm:rounded-3xl bg-white dark:bg-[#0a0604] shadow-2xl p-4 sm:p-6"
             >
               <button
                 onClick={() => {

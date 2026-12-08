@@ -8,6 +8,7 @@ import { useCart } from "@/components/CartProvider";
 import { formatAriary } from "@/lib/mockData";
 import { API_URL } from "@/lib/api";
 import PhoneInput from "@/components/PhoneInput";
+import { useScrollLock } from "@/lib/useScrollLock";
 import { MG_PHONE_REGEX } from "@/components/PhoneInput";
 import dynamic from "next/dynamic";
 
@@ -16,6 +17,7 @@ const LocationPicker = dynamic(() => import("@/components/LocationPicker"), { ss
 export default function CheckoutModal() {
   const { clear, total } = useCart();
   const [open, setOpen] = useState(false);
+  useScrollLock(open);
   const [step, setStep] = useState(1);
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [done, setDone] = useState(false);

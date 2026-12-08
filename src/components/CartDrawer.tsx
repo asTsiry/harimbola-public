@@ -10,6 +10,7 @@ import { useCart } from "@/components/CartProvider";
 import { formatAriary, imgFor } from "@/lib/mockData";
 import { API_URL } from "@/lib/api";
 import { getOrCreateAnonUser } from "@/lib/identity";
+import { useScrollLock } from "@/lib/useScrollLock";
 const DateTimeInput = dynamic(() => import("@/components/DateTimeInput"), { ssr: false });
 
 export default function CartDrawer() {
@@ -83,16 +84,7 @@ export default function CartDrawer() {
     return () => window.removeEventListener("open-cart", handler);
   }, []);
 
-  useEffect(() => {
-    if (open) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [open]);
+  useScrollLock(open);
 
   return (
     <AnimatePresence>
