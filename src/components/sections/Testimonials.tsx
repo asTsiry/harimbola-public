@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { Star, Quote } from "lucide-react";
+import { Star, StarHalf, Quote } from "lucide-react";
 import Image from "next/image";
 import { mediaUrl } from "@/lib/mockData";
 import { useEffect, useState } from "react";
@@ -97,12 +97,22 @@ export default function Testimonials() {
                 >
               <Quote className="absolute top-5 right-5 w-8 h-8 text-[#e8a0a0]/30" />
               <div className="flex gap-1 mb-4">
-                {Array.from({ length: t.rating }).map((_, j) => (
-                  <Star
-                    key={j}
-                    className="w-4 h-4 fill-[#d4a373] text-[#d4a373]"
-                  />
-                ))}
+                {[1, 2, 3, 4, 5].map((n) => {
+                  const full = t.rating >= n;
+                  const half = !full && t.rating >= n - 0.5;
+                  return (
+                    <span key={n} className="relative">
+                      <Star
+                        className={`w-4 h-4 ${
+                          full ? "fill-[#d4a373] text-[#d4a373]" : "text-[#d4a373]/30"
+                        }`}
+                      />
+                      {half && (
+                        <StarHalf className="absolute inset-0 w-4 h-4 fill-[#d4a373] text-[#d4a373]" />
+                      )}
+                    </span>
+                  );
+                })}
               </div>
               <p className="text-[#6b5a4a] dark:text-[#a89880] text-sm leading-relaxed">
                 « {t.text} »
