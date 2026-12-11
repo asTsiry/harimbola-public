@@ -22,12 +22,13 @@ export default function CTA() {
         >
           <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-white dark:bg-[#1a120b]/15 blur-3xl" />
           <div className="absolute bottom-0 left-0 w-48 h-48 rounded-full bg-white dark:bg-[#1a120b]/10 blur-2xl" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#2a1d13]/55 via-[#2a1d13]/25 to-transparent pointer-events-none" />
           <div className="relative grid md:grid-cols-2 gap-8 items-center">
             <div>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
+              <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight text-white drop-shadow-[0_2px_6px_rgba(42,29,19,0.45)]">
                 Prêt à créer votre gâteau sur mesure ?
               </h2>
-              <p className="mt-3 text-white/85 max-w-md">
+              <p className="mt-3 text-white/95 max-w-md drop-shadow-[0_1px_4px_rgba(42,29,19,0.4)]">
                 Réservez un rendez-vous et parlons de votre projet. Devis gratuit
                 et personnalisé.
               </p>
@@ -41,7 +42,7 @@ export default function CTA() {
               </a>
               <a
                 href="#catalogue"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-white/60 text-white font-semibold hover:bg-white/10 dark:hover:bg-white/10 transition"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-white/70 bg-[#2a1d13]/25 text-white font-semibold hover:bg-[#2a1d13]/40 transition"
               >
                 Voir le catalogue <ArrowRight className="w-4 h-4" />
               </a>

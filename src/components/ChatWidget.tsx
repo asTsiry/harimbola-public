@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MessageCircle, X, Send, Loader2, Minus, Smile } from "lucide-react";
+import { MessageCircleMore, X, Send, Loader2, Minus, Smile } from "lucide-react";
 import { API_URL } from "@/lib/api";
 import { getOrCreateAnonUser } from "@/lib/identity";
 
@@ -138,7 +138,7 @@ export default function ChatWidget() {
           {open ? (
             <X className="relative w-5 h-5" />
           ) : (
-            <MessageCircle className="relative w-5 h-5" />
+            <MessageCircleMore className="relative w-5 h-5" />
           )}
           {!open && (
             <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white dark:border-[#0a0604]" />
