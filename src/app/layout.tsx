@@ -7,6 +7,7 @@ import CartDrawer from "@/components/CartDrawer";
 import CheckoutModal from "@/components/CheckoutModal";
 import RealtimeProvider from "@/components/RealtimeProvider";
 import PublicPopups from "@/components/PublicPopups";
+import ChatWidget from "@/components/ChatWidget";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -41,6 +42,7 @@ export default function RootLayout({
             <CartDrawer />
             <CheckoutModal />
             <PublicPopups />
+            <ChatWidget />
           </CartProvider>
           </RealtimeProvider>
         </Providers>
