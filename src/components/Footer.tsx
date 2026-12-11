@@ -1,9 +1,80 @@
 "use client";
 
-import { Globe, Send, Play, Music } from "lucide-react";
+import { Globe, Mail, Phone, Link as LinkIcon } from "lucide-react";
+import { FaFacebookF, FaInstagram, FaTiktok, FaYoutube, FaLinkedinIn, FaXTwitter, FaWhatsapp } from "react-icons/fa6";
+import { useEffect, useState } from "react";
+import { API_URL } from "@/lib/api";
 import Image from "next/image";
 
 export default function Footer() {
+  const [socials, setSocials] = useState({
+    facebook: "",
+    instagram: "",
+    whatsapp: "",
+    phone: "",
+    email: "",
+    tiktok: "",
+    youtube: "",
+    linkedin: "",
+    x: "",
+    website: "",
+  });
+
+  useEffect(() => {
+    const load = () => {
+      Promise.all(
+        [
+          "contact_facebook",
+          "contact_instagram",
+          "contact_whatsapp",
+          "contact_phone",
+          "contact_email",
+          "contact_tiktok",
+          "contact_youtube",
+          "contact_linkedin",
+          "contact_x",
+          "contact_website",
+        ].map(
+          (key) =>
+            fetch(`${API_URL}/config/${key}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
+        )
+      ).then((rows) => {
+        setSocials({
+          facebook: rows[0]?.value || "",
+          instagram: rows[1]?.value || "",
+          whatsapp: rows[2]?.value || "",
+          phone: rows[3]?.value || "",
+          email: rows[4]?.value || "",
+          tiktok: rows[5]?.value || "",
+          youtube: rows[6]?.value || "",
+          linkedin: rows[7]?.value || "",
+          x: rows[8]?.value || "",
+          website: rows[9]?.value || "",
+        });
+      });
+    };
+    load();
+    window.addEventListener("harimbola:realtime", load);
+    return () => window.removeEventListener("harimbola:realtime", load);
+  }, []);
+
+  const socialLinks = [
+    socials.facebook && { href: socials.facebook, icon: FaFacebookF, label: "Facebook" },
+    socials.instagram && { href: socials.instagram, icon: FaInstagram, label: "Instagram" },
+    socials.whatsapp && {
+      href: `https://wa.me/${socials.whatsapp.replace(/\D/g, "")}`,
+      icon: FaWhatsapp,
+      label: "WhatsApp",
+    },
+    socials.tiktok && { href: socials.tiktok, icon: FaTiktok, label: "TikTok" },
+    socials.youtube && { href: socials.youtube, icon: FaYoutube, label: "YouTube" },
+    socials.linkedin && { href: socials.linkedin, icon: FaLinkedinIn, label: "LinkedIn" },
+    socials.x && { href: socials.x, icon: FaXTwitter, label: "X" },
+    socials.website && { href: socials.website, icon: LinkIcon, label: "Site web" },
+  ].filter(Boolean) as { href: string; icon: typeof Globe; label: string }[];
+
   return (
     <footer className="relative border-t border-[#d4a373]/15 mt-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -51,15 +122,44 @@ export default function Footer() {
             Suivez-nous
           </h4>
           <div className="flex gap-3">
-            {[Globe, Send, Play, Music].map((Icon, i) => (
+            {socialLinks.map(({ href, icon: Icon, label }) => (
               <a
-                key={i}
-                href="#"
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={label}
+                title={label}
                 className="w-10 h-10 rounded-full glass flex items-center justify-center text-[#8b5a2b] dark:text-[#d4a373] hover:bg-[#d4a373]/20 transition"
               >
                 <Icon className="w-4 h-4" />
               </a>
             ))}
+            {socials.phone && (
+              <a
+                href={`tel:${socials.phone.replace(/\s/g, "")}`}
+                aria-label="Téléphone"
+                title={socials.phone}
+                className="w-10 h-10 rounded-full glass flex items-center justify-center text-[#8b5a2b] dark:text-[#d4a373] hover:bg-[#d4a373]/20 transition"
+              >
+                <Phone className="w-4 h-4" />
+              </a>
+            )}
+            {socials.email && (
+              <a
+                href={`mailto:${socials.email}`}
+                aria-label="Email"
+                title={socials.email}
+                className="w-10 h-10 rounded-full glass flex items-center justify-center text-[#8b5a2b] dark:text-[#d4a373] hover:bg-[#d4a373]/20 transition"
+              >
+                <Mail className="w-4 h-4" />
+              </a>
+            )}
+            {socialLinks.length === 0 && !socials.phone && !socials.email && (
+              <span className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
+                Réseaux à configurer dans le back-office.
+              </span>
+            )}
           </div>
         </div>
       </div>

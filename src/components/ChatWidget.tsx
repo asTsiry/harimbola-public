@@ -21,7 +21,11 @@ export default function ChatWidget() {
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const skipAutoScroll = useRef(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
   const loadConversation = async () => {
     try {
@@ -34,7 +38,9 @@ export default function ChatWidget() {
       const data = await res.json();
       if (data?.id) {
         setConversationId(data.id);
-        setMessages(data.messages || []);
+        const all = data.messages || [];
+        setMessages(all.slice(-30));
+        setHasMore(all.length > 30);
       }
     } finally {
       setLoading(false);
@@ -62,8 +68,38 @@ export default function ChatWidget() {
   }, [open]);
 
   useEffect(() => {
+    if (skipAutoScroll.current) {
+      skipAutoScroll.current = false;
+      return;
+    }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, open]);
+
+  const loadOlder = async () => {
+    if (!conversationId || messages.length === 0 || loadingOlder) return;
+    setLoadingOlder(true);
+    const container = listRef.current;
+    const prevHeight = container?.scrollHeight || 0;
+    const prevTop = container?.scrollTop || 0;
+    try {
+      const res = await fetch(
+        `${API_URL}/chat/conversations/${conversationId}/messages?before_id=${messages[0].id}&limit=30`
+      );
+      if (res.ok) {
+        const older = await res.json();
+        skipAutoScroll.current = true;
+        setMessages((prev) => [...older, ...prev]);
+        setHasMore(older.length === 30);
+        setTimeout(() => {
+          if (container) {
+            container.scrollTop = prevTop + (container.scrollHeight - prevHeight);
+          }
+        }, 0);
+      }
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   const send = async () => {
     const body = text.trim();
@@ -87,16 +123,28 @@ export default function ChatWidget() {
 
   return (
     <>
-      <button
-        onClick={() => (open ? setOpen(false) : openChat())}
-        className="fixed bottom-5 right-5 z-[60] w-14 h-14 rounded-full bg-gradient-to-br from-[#c97b7b] to-[#8b5a2b] text-white shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition"
-        aria-label="Ouvrir le chat"
-      >
-        {open ? <X className="w-6 h-6" /> : <MessageCircle className="w-6 h-6" />}
+      <div className="fixed bottom-5 right-5 z-[60] flex items-center gap-2">
         {!open && (
-          <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white" />
+          <span className="hidden sm:block px-3 py-1.5 rounded-full bg-white dark:bg-[#0a0604] text-[11px] font-semibold text-[#8b5a2b] dark:text-[#d4a373] shadow-md border border-[#e8a0a0]/30 whitespace-nowrap">
+            Discuter avec nous
+          </span>
         )}
-      </button>
+        <button
+          onClick={() => (open ? setOpen(false) : openChat())}
+          className="relative w-12 h-12 rounded-full bg-white dark:bg-[#0a0604] shadow-lg border border-[#e8a0a0]/40 flex items-center justify-center text-[#8b5a2b] dark:text-[#d4a373] hover:scale-105 active:scale-95 transition"
+          aria-label="Ouvrir le chat"
+        >
+          <span className="absolute inset-0 rounded-full bg-gradient-to-br from-[#e8a0a0]/30 to-[#8b5a2b]/20" />
+          {open ? (
+            <X className="relative w-5 h-5" />
+          ) : (
+            <MessageCircle className="relative w-5 h-5" />
+          )}
+          {!open && (
+            <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white dark:border-[#0a0604]" />
+          )}
+        </button>
+      </div>
 
       <AnimatePresence>
         {open && (
@@ -141,13 +189,27 @@ export default function ChatWidget() {
             </div>
 
             {/* messages */}
-            <div className="flex-1 overflow-y-auto px-3 py-3 space-y-1 bg-[#fafafa] dark:bg-[#050302]">
+            <div
+              ref={listRef}
+              className="flex-1 overflow-y-auto px-3 py-3 space-y-1 bg-[#fafafa] dark:bg-[#050302]"
+            >
               <div className="text-center text-[10px] text-gray-400 mb-2">
                 Discussion avec Hari&apos;mbola
               </div>
               {loading && (
                 <div className="flex justify-center py-6 text-[#8b5a2b]">
                   <Loader2 className="w-5 h-5 animate-spin" />
+                </div>
+              )}
+              {hasMore && !loading && (
+                <div className="flex justify-center pb-1">
+                  <button
+                    onClick={loadOlder}
+                    disabled={loadingOlder}
+                    className="px-3 py-1.5 rounded-full bg-white dark:bg-[#0a0604] border border-[#e8a0a0]/30 text-[11px] font-semibold text-[#8b5a2b] dark:text-[#d4a373] hover:bg-[#e8a0a0]/10 disabled:opacity-50"
+                  >
+                    {loadingOlder ? "Chargement..." : "Voir les messages précédents"}
+                  </button>
                 </div>
               )}
               {messages.map((m, i) => {

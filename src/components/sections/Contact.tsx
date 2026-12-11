@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Mail, MapPin, Phone, Calendar, Send, CheckCircle2 } from "lucide-react";
+import { Mail, MapPin, Phone, Calendar, Send, CheckCircle2, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { mediaUrl } from "@/lib/mockData";
@@ -19,6 +19,16 @@ export default function Contact() {
   const [msgText, setMsgText] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [site, setSite] = useState({
+    phone: "+261 34 46 381 28",
+    email: "contact@harimbola.mg",
+    address: "III AB 38 Ter F Andrononobe, Madagascar",
+    hours: "Lun–Sam : 8h–18h",
+    whatsapp: "",
+    facebook: "",
+    instagram: "",
+    maps: "",
+  });
 
   const submitMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,6 +69,33 @@ export default function Contact() {
   const [rdvSent, setRdvSent] = useState(false);
   const [rdvSaving, setRdvSaving] = useState(false);
   const [rdvError, setRdvError] = useState("");
+
+  useEffect(() => {
+    const loadSite = () => {
+      Promise.all(
+        ["contact_phone", "contact_email", "contact_address", "site_hours", "contact_whatsapp", "contact_facebook", "contact_instagram", "contact_maps_url"].map(
+          (key) =>
+            fetch(`${API_URL}/config/${key}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
+        )
+      ).then((rows) => {
+        setSite((prev) => ({
+          phone: rows[0]?.value || prev.phone,
+          email: rows[1]?.value || prev.email,
+          address: rows[2]?.value || prev.address,
+          hours: rows[3]?.value || prev.hours,
+          whatsapp: rows[4]?.value || prev.whatsapp,
+          facebook: rows[5]?.value || prev.facebook,
+          instagram: rows[6]?.value || prev.instagram,
+          maps: rows[7]?.value || prev.maps,
+        }));
+      });
+    };
+    loadSite();
+    window.addEventListener("harimbola:realtime", loadSite);
+    return () => window.removeEventListener("harimbola:realtime", loadSite);
+  }, []);
 
   // prefill the message form for the current visitor / logged-in user
   useEffect(() => {
@@ -288,7 +325,7 @@ export default function Contact() {
                 <div>
                   <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">Téléphone</div>
                   <div className="text-[#2a1d13] dark:text-[#f5e9d3] font-semibold">
-                    +261 34 46 381 28
+                    {site.phone}
                   </div>
                 </div>
               </div>
@@ -299,7 +336,7 @@ export default function Contact() {
                 <div>
                   <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">Email</div>
                   <div className="text-[#2a1d13] dark:text-[#f5e9d3] font-semibold">
-                    contact@harimbola.mg
+                    {site.email}
                   </div>
                 </div>
               </div>
@@ -309,8 +346,30 @@ export default function Contact() {
                 </div>
                 <div>
                   <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">Adresse</div>
+                  {site.maps ? (
+                    <a
+                      href={site.maps}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[#2a1d13] dark:text-[#f5e9d3] font-semibold hover:text-[#8b5a2b] underline-offset-2 hover:underline"
+                    >
+                      {site.address}
+                    </a>
+                  ) : (
+                    <div className="text-[#2a1d13] dark:text-[#f5e9d3] font-semibold">
+                      {site.address}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-start gap-4">
+                <div className="w-9 h-9 rounded-full bg-[#d4a373]/15 flex items-center justify-center text-[#8b5a2b] dark:text-[#d4a373]">
+                  <Clock className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">Horaires</div>
                   <div className="text-[#2a1d13] dark:text-[#f5e9d3] font-semibold">
-                    III AB 38 Ter F Andrononobe, Madagascar
+                    {site.hours}
                   </div>
                 </div>
               </div>

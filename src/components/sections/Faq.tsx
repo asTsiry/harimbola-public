@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { HelpCircle, ChevronDown } from "lucide-react";
+import { HelpCircle, ChevronDown, Search, X } from "lucide-react";
 import { API_URL } from "@/lib/api";
 
 type Faq = { id: number; question: string; answer: string };
@@ -10,6 +10,7 @@ type Faq = { id: number; question: string; answer: string };
 export default function Faq() {
   const [faqs, setFaqs] = useState<Faq[]>([]);
   const [open, setOpen] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     const load = () => {
@@ -24,6 +25,12 @@ export default function Faq() {
   }, []);
 
   if (faqs.length === 0) return null;
+
+  const filtered = faqs.filter((f) => {
+    if (!query.trim()) return true;
+    const q = query.toLowerCase();
+    return `${f.question} ${f.answer}`.toLowerCase().includes(q);
+  });
 
   return (
     <section id="faq" className="relative py-20 px-4 sm:px-6 lg:px-8">
@@ -43,8 +50,32 @@ export default function Faq() {
           </h2>
         </motion.div>
 
+        <div className="relative mb-6">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#8b5a2b] dark:text-[#d4a373]" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Rechercher une question…"
+            className="w-full pl-12 pr-11 py-3.5 rounded-2xl bg-white dark:bg-[#0a0604] border border-[#e8a0a0]/30 text-sm text-[#2a1d13] dark:text-[#f5e9d3] placeholder:text-[#6b5a4a] dark:placeholder:text-[#a89880] focus:outline-none focus:border-[#c97b7b] shadow-sm"
+          />
+          {query && (
+            <button
+              onClick={() => setQuery("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#e8a0a0]/20 text-[#8b5a2b] dark:text-[#d4a373] flex items-center justify-center"
+              aria-label="Effacer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
         <div className="space-y-3">
-          {faqs.map((f, i) => {
+          {filtered.length === 0 && (
+            <p className="text-center text-sm text-[#6b5a4a] dark:text-[#a89880] py-6">
+              Aucune question ne correspond à « {query} ».
+            </p>
+          )}
+          {filtered.map((f, i) => {
             const isOpen = open === f.id;
             return (
               <motion.div
