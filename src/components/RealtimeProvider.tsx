@@ -7,7 +7,17 @@ export default function RealtimeProvider({ children }: { children: React.ReactNo
     let ws: WebSocket | null = null;
     let closed = false;
     let retry: ReturnType<typeof setTimeout> | null = null;
-    const base = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
+    const envBase = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
+    let base = envBase;
+    try {
+      const url = new URL(envBase);
+      if ((url.hostname === "localhost" || url.hostname === "127.0.0.1") && window.location.hostname !== "localhost") {
+        url.hostname = window.location.hostname;
+      }
+      base = url.toString().replace(/\/$/, "");
+    } catch {
+      // keep default
+    }
 
     const topics = () => {
       const list = ["public"];

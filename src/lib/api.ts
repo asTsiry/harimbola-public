@@ -1,5 +1,21 @@
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const ENV_API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+function runtimeUrl(raw: string): string {
+  if (typeof window === "undefined") return raw;
+  try {
+    const url = new URL(raw);
+    const host = window.location.hostname;
+    if ((url.hostname === "localhost" || url.hostname === "127.0.0.1") && host && host !== "localhost") {
+      url.hostname = host;
+    }
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return raw;
+  }
+}
+
+export const API_URL = runtimeUrl(ENV_API_URL);
 
 export async function fetchCatalogues() {
   const res = await fetch(`${API_URL}/catalogues/`, { cache: "no-store" });
