@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Phone, Moon, Sun, ShoppingCart, Package, Settings, LogOut, LogIn, UserPlus, Home, Cake, Info, Mail } from "lucide-react";
+import { Menu, X, Phone, Moon, Sun, ShoppingCart, Package, Settings, LogOut, LogIn, UserPlus, Home, Cake, Info, Mail, HelpCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -16,6 +16,7 @@ const links = [
   { href: "#accueil", label: "Accueil", icon: Home },
   { href: "#catalogue", label: "Catalogues", icon: Cake },
   { href: "#apropos", label: "À propos", icon: Info },
+  { href: "#faq", label: "FAQ", icon: HelpCircle },
   { href: "#contact", label: "Nous contacter", icon: Mail },
 ];
 
