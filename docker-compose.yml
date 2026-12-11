@@ -42,6 +42,7 @@ services:
       NEXT_PUBLIC_API_URL: http://localhost:8000
       NEXT_PUBLIC_CDN_URL: http://localhost:8080
       NEXT_PUBLIC_WS_URL: ws://localhost:8000
+      NEXT_PUBLIC_TIMEZONE: Indian/Antananarivo
       NODE_ENV: development
     ports:
       - "3000:3000"
@@ -70,6 +71,7 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
       NEXT_PUBLIC_WS_URL: ws://localhost:8000
+      NEXT_PUBLIC_TIMEZONE: Indian/Antananarivo
       NODE_ENV: development
     ports:
       - "3001:3000"

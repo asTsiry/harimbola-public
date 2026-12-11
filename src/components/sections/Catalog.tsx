@@ -2,6 +2,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
+import { formatDateTime } from "@/lib/date";
 import { useState, useMemo, useEffect } from "react";
 import { formatAriary, imgFor, portions as allPortions } from "@/lib/mockData";
 import { useCart, CartItem } from "@/components/CartProvider";
@@ -668,7 +669,7 @@ export default function Catalog() {
                                       {cm.user_name || "Visiteur"}
                                     </span>
                                     <span className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
-                                      {cm.created_at ? new Date(cm.created_at).toLocaleString() : ""}
+                                      {cm.created_at ? formatDateTime(cm.created_at) : ""}
                                     </span>
                                   </div>
                                   <p className="text-xs text-[#2a1d13] dark:text-[#f5e9d3] mt-0.5">
@@ -744,7 +745,7 @@ export default function Catalog() {
                                               {cm.user_name || "Visiteur"}
                                             </span>
                                             <span className="text-[10px] text-[#6b5a4a] dark:text-[#a89880]">
-                                              {r.created_at ? new Date(r.created_at).toLocaleString() : ""}
+                                              {r.created_at ? formatDateTime(r.created_at) : ""}
                                             </span>
                                           </div>
                                           <p className="text-xs text-[#2a1d13] dark:text-[#f5e9d3] mt-0.5">

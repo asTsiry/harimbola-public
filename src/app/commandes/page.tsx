@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatDateTime } from "@/lib/date";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, CreditCard, PackageCheck, Star, StarHalf, ChevronRight, BadgeCheck, Truck, Ban } from "lucide-react";
 import Navbar from "@/components/Navbar";
@@ -288,7 +289,7 @@ export default function CommandesPage() {
                       {o.tracking_code || `#${o.id}`}
                     </div>
                     <div className="text-xs text-[#6b5a4a] dark:text-[#a89880]">
-                      {o.created_at ? new Date(o.created_at).toLocaleString() : ""}
+                      {o.created_at ? formatDateTime(o.created_at) : ""}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -545,7 +546,7 @@ export default function CommandesPage() {
                               <div>
                                 <div className="text-[#6b5a4a] dark:text-[#a89880]">Date commande</div>
                                 <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                                  {detail.created_at ? new Date(detail.created_at).toLocaleString() : "—"}
+                                  {detail.created_at ? formatDateTime(detail.created_at) : "—"}
                                 </div>
                               </div>
                               <div>
@@ -553,7 +554,7 @@ export default function CommandesPage() {
                                   {detail.type === "livraison" ? "Date de livraison" : "Date de récupération"}
                                 </div>
                                 <div className="font-semibold text-[#2a1d13] dark:text-[#f5e9d3]">
-                                  {detail.date_livraison ? new Date(detail.date_livraison).toLocaleString() : "—"}
+                                  {detail.date_livraison ? formatDateTime(detail.date_livraison) : "—"}
                                 </div>
                               </div>
                             </div>
@@ -739,7 +740,7 @@ export default function CommandesPage() {
                                   {formatAriary(pay.amount)}
                                 </div>
                                 <div className="text-[#6b5a4a] dark:text-[#a89880]">
-                                  {pay.created_at ? new Date(pay.created_at).toLocaleString() : ""}
+                                  {pay.created_at ? formatDateTime(pay.created_at) : ""}
                                   {pay.method ? ` · ${pay.method}` : ""}
                                 </div>
                               </div>
