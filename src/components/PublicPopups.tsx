@@ -65,10 +65,11 @@ export default function PublicPopups() {
     let firstPromoTimer: ReturnType<typeof setTimeout> | null = null;
     let firstRun = true;
 
-    const check = async () => {
+    const check = async (initial = false) => {
       if (openRef.current) return;
 
-      if (anonId) {
+      // the unpaid-order reminder only appears on page load
+      if (initial && anonId) {
         try {
           const res = await fetch(`${API_URL}/commandes/?user_id=${anonId}`);
           if (res.ok) {
@@ -104,8 +105,8 @@ export default function PublicPopups() {
       firstRun = false;
     };
 
-    check();
-    const interval = setInterval(check, 30000);
+    check(true);
+    const interval = setInterval(() => check(false), 30000);
 
     return () => {
       if (firstPromoTimer) clearTimeout(firstPromoTimer);
